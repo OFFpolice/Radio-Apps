@@ -8,7 +8,9 @@ enum class AppLanguageSetting {
     AUTO,
     EN,
     RU,
-    UK
+    UK,
+    JA,
+    KO
 }
 
 enum class AppThemeSetting {
@@ -53,6 +55,8 @@ object Loc {
         "language_en" to "English",
         "language_ru" to "Russian",
         "language_uk" to "Ukrainian",
+        "language_ja" to "Japanese",
+        "language_ko" to "Korean",
         "theme_system" to "System",
         "theme_light" to "Light",
         "theme_dark" to "Dark",
@@ -119,6 +123,8 @@ object Loc {
         "language_en" to "Английский",
         "language_ru" to "Русский",
         "language_uk" to "Украинский",
+        "language_ja" to "Японский",
+        "language_ko" to "Корейский",
         "theme_system" to "Система",
         "theme_light" to "Светлая",
         "theme_dark" to "Темная",
@@ -185,6 +191,8 @@ object Loc {
         "language_en" to "Англійська",
         "language_ru" to "Російська",
         "language_uk" to "Українська",
+        "language_ja" to "Японська",
+        "language_ko" to "Корейська",
         "theme_system" to "Система",
         "theme_light" to "Світла",
         "theme_dark" to "Темна",
@@ -224,6 +232,142 @@ object Loc {
         "no_track_metadata" to "Прямий інтернет-ефір"
     )
 
+    private val ja = mapOf(
+        "app_subtitle" to "世界中の何千ものラジオ局",
+        "loading_tagline" to "世界中の何千ものラジオ局",
+        "search_placeholder" to "局を検索...",
+        "all_stations" to "すべてのラジオ局",
+        "nothing_found" to "見つかりませんでした",
+        "no_title" to "タイトルなし",
+        "select_station" to "局を選択してください",
+        "playing" to "再生中",
+        "buffering" to "バッファ中...",
+        "paused" to "一時停止",
+        "error" to "エラー",
+        "idle" to "待機中",
+        "tab_radio" to "ラジオ",
+        "tab_favorites" to "お気に入り",
+        "tab_settings" to "設定",
+        "empty_favorites" to "お気に入りの局がありません",
+        "about_text" to "世界中の何千ものラジオ局を聴くことができます。お気に入りに追加してすぐにアクセスできます。",
+        "version_info" to "バージョン %s • Androidアプリ",
+        "api_error" to "局の読み込み中にネットワークエラーが発生しました",
+        "setting_language" to "言語",
+        "setting_theme" to "テーマ",
+        "about_heading" to "アプリについて",
+        "language_auto" to "システム",
+        "language_en" to "英語",
+        "language_ru" to "ロシア語",
+        "language_uk" to "ウクライナ語",
+        "language_ja" to "日本語",
+        "language_ko" to "韓国語",
+        "theme_system" to "システム",
+        "theme_light" to "ライト",
+        "theme_dark" to "ダーク",
+        "language_default_hint" to "システムのデフォルト",
+        "theme_default_hint" to "システムのデフォルト",
+        "socials_heading" to "便利なリンク",
+        "link_dev_api" to "開発者向けAPI!",
+        "state_init" to "初期化中...",
+        "state_resources" to "リソースを読み込み中...",
+        "state_connecting" to "サーバーに接続中...",
+        "state_stations" to "局リストを取得中...",
+        "state_ready" to "準備完了！",
+        "btn_cancel" to "キャンセル",
+        "scroll_to_top" to "トップへ",
+        "setting_updates" to "アップデート",
+        "check_updates" to "アップデートを確認",
+        "checking_updates" to "アップデートを確認中...",
+        "current_version" to "現在のバージョン",
+        "latest_version_installed" to "最新バージョンがインストールされています",
+        "new_version_available" to "新しいバージョンがあります",
+        "update_now" to "今すぐ更新",
+        "update_later" to "後で",
+        "downloading_update" to "アップデートをダウンロード中...",
+        "install_update" to "インストール",
+        "update_downloaded" to "アップデートのダウンロード完了",
+        "update_error" to "アップデートエラー",
+        "changelog_title" to "更新内容:",
+        "no_changelog" to "リリースノートはありません",
+        "permission_unknown_sources" to "設定からこの提供元からのアプリインストールを許可してください",
+        "open_settings" to "設定",
+        "update_size" to "サイズ",
+        "repo_label" to "リポジトリ: OFFpolice/Radio-Apps",
+        "no_apk_found" to "このリリースにAPKファイルが見つかりませんでした",
+        "now_playing" to "再生中",
+        "live_radio" to "ライブ",
+        "tap_to_play" to "再生をタップして聴く",
+        "no_track_metadata" to "インターネットラジオ生放送"
+    )
+
+    private val ko = mapOf(
+        "app_subtitle" to "전 세계 수천 개의 라디오 방송국",
+        "loading_tagline" to "전 세계 수천 개의 라디오 방송국",
+        "search_placeholder" to "방송국 검색...",
+        "all_stations" to "모든 라디오 방송국",
+        "nothing_found" to "검색 결과가 없습니다",
+        "no_title" to "제목 없음",
+        "select_station" to "방송국을 선택하세요",
+        "playing" to "재생 중",
+        "buffering" to "버퍼링...",
+        "paused" to "일시정지",
+        "error" to "오류",
+        "idle" to "대기 중",
+        "tab_radio" to "라디오",
+        "tab_favorites" to "즐겨찾기",
+        "tab_settings" to "설정",
+        "empty_favorites" to "즐겨찾는 방송국이 없습니다",
+        "about_text" to "전 세계 수천 개의 라디오 방송국을 들어보세요. 즐겨찾기에 추가하여 빠르게 접근할 수 있습니다.",
+        "version_info" to "버전 %s • Android 앱",
+        "api_error" to "방송국을 불러오는 중 네트워크 오류가 발생했습니다",
+        "setting_language" to "언어",
+        "setting_theme" to "테마",
+        "about_heading" to "앱 정보",
+        "language_auto" to "시스템",
+        "language_en" to "영어",
+        "language_ru" to "러시아어",
+        "language_uk" to "우크라이나어",
+        "language_ja" to "일본어",
+        "language_ko" to "한국어",
+        "theme_system" to "시스템",
+        "theme_light" to "라이트",
+        "theme_dark" to "다크",
+        "language_default_hint" to "시스템 기본값",
+        "theme_default_hint" to "시스템 기본값",
+        "socials_heading" to "유용한 링크",
+        "link_dev_api" to "개발자용 API!",
+        "state_init" to "초기화 중...",
+        "state_resources" to "리소스 로딩 중...",
+        "state_connecting" to "서버 연결 중...",
+        "state_stations" to "방송국 목록 가져오는 중...",
+        "state_ready" to "준비 완료!",
+        "btn_cancel" to "취소",
+        "scroll_to_top" to "맨 위로",
+        "setting_updates" to "업데이트",
+        "check_updates" to "업데이트 확인",
+        "checking_updates" to "업데이트 확인 중...",
+        "current_version" to "현재 버전",
+        "latest_version_installed" to "최신 버전이 설치되어 있습니다",
+        "new_version_available" to "새 버전 사용 가능",
+        "update_now" to "지금 업데이트",
+        "update_later" to "나중에",
+        "downloading_update" to "업데이트 다운로드 중...",
+        "install_update" to "설치",
+        "update_downloaded" to "업데이트 다운로드 완료",
+        "update_error" to "업데이트 오류",
+        "changelog_title" to "변경 사항:",
+        "no_changelog" to "릴리스 노트가 없습니다",
+        "permission_unknown_sources" to "설정에서 이 출처의 앱 설치를 허용해 주세요",
+        "open_settings" to "설정",
+        "update_size" to "크기",
+        "repo_label" to "저장소: OFFpolice/Radio-Apps",
+        "no_apk_found" to "이 릴리스에서 APK 파일을 찾을 수 없습니다",
+        "now_playing" to "지금 재생 중",
+        "live_radio" to "라이브",
+        "tap_to_play" to "재생을 눌러 청취하세요",
+        "no_track_metadata" to "실시간 인터넷 라디오"
+    )
+
     fun get(key: String, setting: AppLanguageSetting): String {
         val lang = when (setting) {
             AppLanguageSetting.AUTO -> {
@@ -231,12 +375,16 @@ object Loc {
                 when (sysLang) {
                     "ru" -> ru
                     "uk" -> uk
+                    "ja" -> ja
+                    "ko" -> ko
                     else -> en
                 }
             }
             AppLanguageSetting.EN -> en
             AppLanguageSetting.RU -> ru
             AppLanguageSetting.UK -> uk
+            AppLanguageSetting.JA -> ja
+            AppLanguageSetting.KO -> ko
         }
         return lang[key] ?: en[key] ?: key
     }

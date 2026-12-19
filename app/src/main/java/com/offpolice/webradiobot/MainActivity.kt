@@ -230,7 +230,9 @@ fun MainAppContent(viewModel: RadioViewModel) {
                     Triple(AppLanguageSetting.AUTO, "language_auto", "language_default_hint"),
                     Triple(AppLanguageSetting.EN, "language_en", null),
                     Triple(AppLanguageSetting.RU, "language_ru", null),
-                    Triple(AppLanguageSetting.UK, "language_uk", null)
+                    Triple(AppLanguageSetting.UK, "language_uk", null),
+                    Triple(AppLanguageSetting.JA, "language_ja", null),
+                    Triple(AppLanguageSetting.KO, "language_ko", null)
                 )
             }
             val languageSetting by viewModel.languageSetting.collectAsStateWithLifecycle()

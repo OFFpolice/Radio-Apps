@@ -39,27 +39,44 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare permanent keystores
+      - name: Prepare release keystore
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'android' }}
         run: |
-          if [ -f "debug.keystore.base64" ]; then
-            tr -d '\n\r ' < debug.keystore.base64 | base64 -d > debug.keystore
-          fi
-          if [ ! -f "debug.keystore" ]; then
-            keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Debug,O=Debug,C=US"
-          fi
-
-          if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
-            printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\n\r ' | base64 -d > my-upload-key.jks
-            echo "Restored my-upload-key.jks from GitHub Secret RELEASE_KEYSTORE_BASE64."
-          else
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
             echo "Error: GitHub Secret RELEASE_KEYSTORE_BASE64 is not set! Add it in Settings -> Secrets and variables -> Actions."
             exit 1
           fi
 
-          keytool -list -v -keystore my-upload-key.jks -storepass "$STORE_PASSWORD" | grep -E "Alias name|SHA1|SHA256" || true
+          python3 - <<'PY'
+          import base64, os, re, sys
+
+          raw = os.environ.get("RELEASE_KEYSTORE_BASE64", "")
+          cleaned = re.sub(r"\s+", "", raw).strip("\"'")
+          cleaned = cleaned.replace("-", "+").replace("_", "/")
+          cleaned += "=" * ((4 - len(cleaned) % 4) % 4)
+
+          try:
+              data = base64.b64decode(cleaned, validate=True)
+          except Exception as e:
+              print(f"Error: RELEASE_KEYSTORE_BASE64 is not valid Base64 ({e}).")
+              print(f"Length after stripping whitespace: {len(cleaned)} chars.")
+              print("Please re-encode your .jks file with: base64 -w 0 my-upload-key.jks")
+              sys.exit(1)
+
+          if len(data) < 100:
+              print(f"Error: Decoded keystore is too small ({len(data)} bytes). Check RELEASE_KEYSTORE_BASE64.")
+              sys.exit(1)
+
+          with open("my-upload-key.jks", "wb") as f:
+              f.write(data)
+          print(f"Restored my-upload-key.jks ({len(data)} bytes) from RELEASE_KEYSTORE_BASE64.")
+          PY
+
+          keytool -list -v -keystore my-upload-key.jks -storepass "$STORE_PASSWORD" > /tmp/keystore_info.txt
+          grep -E "Alias name|SHA1|SHA256" /tmp/keystore_info.txt || true
+          rm -f /tmp/keystore_info.txt
 
       - name: Determine Release Tag & Version
         id: release_info
@@ -110,6 +127,8 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'android' }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'android' }}
         run: |
+          # Ensure CI release builds sign with the release keystore instead of debugConfig
+          sed -i '/release {/,/}/ s/signingConfigs\.getByName("debugConfig")/signingConfigs.getByName("release")/' app/build.gradle.kts
           if [ ! -f "gradlew" ]; then
             gradle wrapper --gradle-version 9.3.1
           fi
@@ -155,6 +174,6 @@ jobs:
           path: webradiobot-${{ steps.release_info.outputs.tag }}.apk
           retention-days: 30
 
-      - name: Clean up keystores
+      - name: Clean up release keystore
         if: always()
-        run: rm -f debug.keystore my-upload-key.jks
+        run: rm -f my-upload-key.jks /tmp/keystore_info.txt
