@@ -18,6 +18,9 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.TeeAudioProcessor
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.video.VideoRendererEventListener
@@ -40,6 +43,7 @@ class RadioPlayerManager private constructor(private val context: Context) {
 
     private val appContext = context.applicationContext
     private var exoPlayer: ExoPlayer? = null
+    val audioAnalyzer = AudioRhythmAnalyzer()
 
     companion object {
         @Volatile
@@ -155,6 +159,18 @@ class RadioPlayerManager private constructor(private val context: Context) {
                 out: ArrayList<Renderer>
             ) {
                 // Audio-only radio streaming: skip video renderers
+            }
+
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean
+            ): AudioSink {
+                return DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessors(arrayOf(TeeAudioProcessor(audioAnalyzer)))
+                    .build()
             }
         }.apply {
             setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
@@ -325,6 +341,7 @@ class RadioPlayerManager private constructor(private val context: Context) {
         _currentTrackTitle.value = null
         _playbackState.value = PlaybackState.BUFFERING
         isManuallyPaused = false
+        audioAnalyzer.reset()
 
         try {
             val player = getOrInitPlayer()
@@ -412,6 +429,7 @@ class RadioPlayerManager private constructor(private val context: Context) {
         } catch (e: Exception) {
             e.printStackTrace()
         } finally {
+            audioAnalyzer.reset()
             exoPlayer = null
             sharedPlayer = null
             _playbackState.value = PlaybackState.IDLE

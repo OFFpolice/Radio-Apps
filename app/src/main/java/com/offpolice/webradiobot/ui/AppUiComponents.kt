@@ -66,6 +66,7 @@ import com.offpolice.webradiobot.data.ApiStation
 import com.offpolice.webradiobot.data.FavoriteStation
 import com.offpolice.webradiobot.data.extractTopThreeTags
 import com.offpolice.webradiobot.data.isValidFaviconUrl
+import com.offpolice.webradiobot.player.AudioRhythmAnalyzer
 import com.offpolice.webradiobot.player.PlaybackState
 import com.offpolice.webradiobot.player.RadioPlayerManager
 import androidx.compose.ui.graphics.painter.Painter
@@ -869,6 +870,7 @@ fun PlayerBar(
         playbackState = playbackState,
         onPlayToggle = onPlayToggle,
         onOpenFullScreen = onOpenFullScreen,
+        audioAnalyzer = playerManager.audioAnalyzer,
         modifier = modifier
     )
 }
@@ -883,6 +885,7 @@ fun PlayerBar(
     playbackState: PlaybackState,
     onPlayToggle: () -> Unit,
     onOpenFullScreen: () -> Unit = {},
+    audioAnalyzer: AudioRhythmAnalyzer? = null,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -895,7 +898,7 @@ fun PlayerBar(
     ) {
         MiniPlayerBackgroundVisualizer(
             playbackState = playbackState,
-            stationSeed = currentName?.hashCode() ?: 0,
+            audioAnalyzer = audioAnalyzer,
             modifier = Modifier.matchParentSize()
         )
         Row(

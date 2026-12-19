@@ -53,7 +53,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -81,6 +83,7 @@ import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.size.Precision
 import com.offpolice.webradiobot.data.isValidFaviconUrl
+import com.offpolice.webradiobot.player.AudioRhythmAnalyzer
 import com.offpolice.webradiobot.player.PlaybackState
 import com.offpolice.webradiobot.ui.theme.CardBg
 import com.offpolice.webradiobot.ui.theme.LightPink
@@ -159,6 +162,7 @@ fun FullScreenPlayer(
         onNext = onNext,
         onPrev = onPrev,
         onToggleFavorite = onToggleFavorite,
+        audioAnalyzer = viewModel.playerManager.audioAnalyzer,
         modifier = modifier
     )
 }
@@ -179,10 +183,12 @@ fun FullScreenPlayerContent(
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onToggleFavorite: () -> Unit,
+    audioAnalyzer: AudioRhythmAnalyzer? = null,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
     val dragOffsetY = remember { Animatable(0f) }
+    val artworkBeatPulse = remember { mutableFloatStateOf(0f) }
     val dismissThresholdPx = with(LocalDensity.current) { 130.dp.toPx() }
 
     val isPlaying = playbackState == PlaybackState.PLAYING
@@ -236,7 +242,8 @@ fun FullScreenPlayerContent(
         ) {
             PlayerBackgroundVisualizer(
                 playbackState = playbackState,
-                stationSeed = currentName?.hashCode() ?: 0,
+                audioAnalyzer = audioAnalyzer,
+                beatPulseState = artworkBeatPulse,
                 modifier = Modifier.matchParentSize()
             )
             BoxWithConstraints(
@@ -279,7 +286,8 @@ fun FullScreenPlayerContent(
                             StationArtworkCard(
                                 faviconUrl = currentFavicon,
                                 isPlaying = isPlaying,
-                                size = artSize
+                                size = artSize,
+                                beatPulseState = artworkBeatPulse
                             )
 
                             Column(
@@ -343,7 +351,8 @@ fun FullScreenPlayerContent(
                         StationArtworkCard(
                             faviconUrl = currentFavicon,
                             isPlaying = isPlaying,
-                            size = artworkSize
+                            size = artworkSize,
+                            beatPulseState = artworkBeatPulse
                         )
 
                         Spacer(modifier = Modifier.weight(0.6f))
@@ -502,7 +511,8 @@ private fun StatusBadgeRow(playbackState: PlaybackState) {
 private fun StationArtworkCard(
     faviconUrl: String?,
     isPlaying: Boolean,
-    size: Dp
+    size: Dp,
+    beatPulseState: MutableFloatState? = null
 ) {
     val artworkScale by animateFloatAsState(
         targetValue = if (isPlaying) 1.0f else 0.94f,
@@ -517,8 +527,10 @@ private fun StationArtworkCard(
         modifier = Modifier
             .size(size)
             .graphicsLayer {
-                scaleX = artworkScale
-                scaleY = artworkScale
+                val pulse = beatPulseState?.floatValue ?: 0f
+                val finalScale = artworkScale * (1f + pulse)
+                scaleX = finalScale
+                scaleY = finalScale
             }
             .shadow(
                 elevation = if (isPlaying) 24.dp else 10.dp,
