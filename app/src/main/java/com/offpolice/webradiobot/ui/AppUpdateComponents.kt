@@ -1,7 +1,5 @@
 package com.offpolice.webradiobot.ui
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,7 +26,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
@@ -45,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -67,6 +63,24 @@ import java.util.Locale
 private val DialogShape = RoundedCornerShape(24.dp)
 private val ChipShape = RoundedCornerShape(12.dp)
 
+private val FullChangelogLineRegex = Regex("(?im)^\\s*\\*{0,2}Full Changelog\\*{0,2}:.*$")
+private val MarkdownLinkRegex = Regex("\\[([^\\]]+)]\\(https?://[^)]+\\)")
+private val BareUrlRegex = Regex("https?://\\S+|www\\.\\S+", RegexOption.IGNORE_CASE)
+private val ExtraBlankLinesRegex = Regex("\\n{3,}")
+
+private fun stripLinksFromText(raw: String): String {
+    if (raw.isBlank()) return ""
+    return raw
+        .replace(FullChangelogLineRegex, "")
+        .replace(MarkdownLinkRegex, "$1")
+        .replace(BareUrlRegex, "")
+        .replace(Regex(" {2,}"), " ")
+        .lines()
+        .joinToString("\n") { it.trimEnd() }
+        .replace(ExtraBlankLinesRegex, "\n\n")
+        .trim()
+}
+
 @Composable
 fun AppUpdateDialog(
     updateState: UpdateState,
@@ -75,8 +89,6 @@ fun AppUpdateDialog(
     onCancelDownload: () -> Unit,
     onInstall: () -> Unit
 ) {
-    val context = LocalContext.current
-
     when (updateState) {
         is UpdateState.UpdateAvailable -> {
             Dialog(
@@ -133,7 +145,7 @@ fun AppUpdateDialog(
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Text(
-                                text = "v${updateState.currentVersion.removePrefix("v")}",
+                                text = "v${updateState.currentVersion.trim().trimStart('v', 'V')}",
                                 color = TextSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
@@ -147,7 +159,7 @@ fun AppUpdateDialog(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "v${updateState.newVersion.removePrefix("v")}",
+                                text = "v${updateState.newVersion.trim().trimStart('v', 'V')}",
                                 color = PrimaryPink,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
@@ -166,8 +178,8 @@ fun AppUpdateDialog(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Changelog block
-                        val changelog = updateState.release.body?.trim().orEmpty()
+                        // Changelog block (with URLs and Full Changelog links stripped)
+                        val changelog = stripLinksFromText(updateState.release.body.orEmpty())
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -222,39 +234,15 @@ fun AppUpdateDialog(
                                 )
                             }
                         } else {
-                            // If release doesn't have an APK attached yet, open in browser
-                            Button(
-                                onClick = {
-                                    val url = updateState.release.htmlUrl ?: "https://github.com/OFFpolice/Radio-Apps/releases"
-                                    try {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        })
-                                    } catch (e: Exception) {
-                                        // Ignore
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = PrimaryPink,
-                                    contentColor = Color.White
-                                ),
-                                shape = RoundedCornerShape(14.dp),
+                            Text(
+                                text = stringLoc("no_apk_found"),
+                                color = TextMuted,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.OpenInBrowser,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "GitHub Release",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
-                                )
-                            }
+                                    .padding(vertical = 8.dp)
+                            )
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -416,7 +404,7 @@ fun AppUpdateDialog(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "v${updateState.version.removePrefix("v")}",
+                            text = "v${updateState.version.trim().trimStart('v', 'V')}",
                             color = PrimaryPink,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
@@ -495,7 +483,7 @@ fun AppUpdateDialog(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "v${updateState.currentVersion}",
+                                text = "v${updateState.currentVersion.trim().trimStart('v', 'V')}",
                                 color = TextSecondary,
                                 fontSize = 13.sp
                             )
@@ -546,12 +534,15 @@ fun AppUpdateDialog(
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = updateState.message,
-                                color = TextMuted,
-                                fontSize = 12.sp,
-                                textAlign = TextAlign.Center
-                            )
+                            val sanitizedError = stripLinksFromText(updateState.message)
+                            if (sanitizedError.isNotEmpty()) {
+                                Text(
+                                    text = sanitizedError,
+                                    color = TextMuted,
+                                    fontSize = 12.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
                                 onClick = onDismiss,

@@ -10,12 +10,15 @@ android {
   namespace = "com.offpolice.webradiobot"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
+  val propVersionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull()
+  val propVersionName = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() }
+
   defaultConfig {
     applicationId = "com.offpolice.webradiobot"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0.0"
+    versionCode = propVersionCode ?: 1
+    versionName = propVersionName ?: "1.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

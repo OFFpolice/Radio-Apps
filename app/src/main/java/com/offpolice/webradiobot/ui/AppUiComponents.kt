@@ -1874,8 +1874,13 @@ fun SettingsTab(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                val versionText = remember(viewModel, currentLang) {
+                    val cleanVersion = viewModel.updateManager.currentVersionName.trim().trimStart('v', 'V')
+                    Loc.get("version_info", currentLang).replace("%s", cleanVersion)
+                }
+
                 Text(
-                    text = stringLoc("version_info"),
+                    text = versionText,
                     color = TextMuted,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium

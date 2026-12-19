@@ -16,5 +16,6 @@
 local.properties
 .env
 debug.keystore
+my-upload-key.jks
 *.apk
 !/WebRadioBot-release.apk

@@ -118,7 +118,7 @@ class AppUpdateManager(private val context: Context) {
                 @Suppress("DEPRECATION")
                 context.packageManager.getPackageInfo(context.packageName, 0)
             }
-            pInfo.versionName ?: BuildConfig.VERSION_NAME
+            pInfo.versionName?.takeIf { it.isNotBlank() } ?: BuildConfig.VERSION_NAME
         } catch (e: Exception) {
             BuildConfig.VERSION_NAME
         }
@@ -131,8 +131,8 @@ class AppUpdateManager(private val context: Context) {
             val response = gitHubDataService.getLatestRelease()
             if (response.isSuccessful && response.body() != null) {
                 val release = response.body()!!
-                val cleanRemoteTag = release.tagName.removePrefix("v").trim()
-                val currentVersion = currentVersionName.removePrefix("v").trim()
+                val cleanRemoteTag = release.tagName.trim().trimStart('v', 'V')
+                val currentVersion = currentVersionName.trim().trimStart('v', 'V')
 
                 if (isNewerVersion(cleanRemoteTag, currentVersion)) {
                     val apkAsset = release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
@@ -338,8 +338,8 @@ class AppUpdateManager(private val context: Context) {
         }
 
         fun isNewerVersion(remoteVersion: String, currentVersion: String): Boolean {
-            val cleanRemote = remoteVersion.removePrefix("v").trim()
-            val cleanCurrent = currentVersion.removePrefix("v").trim()
+            val cleanRemote = remoteVersion.trim().trimStart('v', 'V')
+            val cleanCurrent = currentVersion.trim().trimStart('v', 'V')
             if (cleanRemote.isBlank() || cleanCurrent.isBlank()) return false
             if (cleanRemote == cleanCurrent) return false
 
