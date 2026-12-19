@@ -6,7 +6,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -60,9 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -189,18 +186,7 @@ fun FullScreenPlayerContent(
     val dismissThresholdPx = with(LocalDensity.current) { 130.dp.toPx() }
 
     val isPlaying = playbackState == PlaybackState.PLAYING
-    val isBuffering = playbackState == PlaybackState.BUFFERING
     val hasStation = currentUrl != null
-
-    val glowAlpha by animateFloatAsState(
-        targetValue = when {
-            isPlaying -> 0.26f
-            isBuffering -> 0.16f
-            else -> 0.08f
-        },
-        animationSpec = tween(durationMillis = 450),
-        label = "player_glow_alpha"
-    )
 
     val bgColor = MaterialTheme.colorScheme.background
 
@@ -246,29 +232,18 @@ fun FullScreenPlayerContent(
             .testTag("fullscreen_player_screen")
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                PrimaryPink.copy(alpha = glowAlpha),
-                                SecondaryPink.copy(alpha = glowAlpha * 0.45f),
-                                Color.Transparent
-                            ),
-                            center = Offset(size.width * 0.5f, size.height * 0.36f),
-                            radius = size.maxDimension * 0.55f
-                        ),
-                        radius = size.maxDimension * 0.55f,
-                        center = Offset(size.width * 0.5f, size.height * 0.36f)
-                    )
-                }
-                .statusBarsPadding()
-                .navigationBarsPadding()
+            modifier = Modifier.fillMaxSize()
         ) {
+            PlayerBackgroundVisualizer(
+                playbackState = playbackState,
+                stationSeed = currentName?.hashCode() ?: 0,
+                modifier = Modifier.matchParentSize()
+            )
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center
             ) {

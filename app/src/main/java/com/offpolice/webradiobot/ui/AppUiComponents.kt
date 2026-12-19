@@ -31,6 +31,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -884,16 +885,26 @@ fun PlayerBar(
     onOpenFullScreen: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .background(CardBg)
+            .clipToBounds()
             .clickable(onClick = onOpenFullScreen)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .testTag("player_bar"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+            .testTag("player_bar")
     ) {
+        MiniPlayerBackgroundVisualizer(
+            playbackState = playbackState,
+            stationSeed = currentName?.hashCode() ?: 0,
+            modifier = Modifier.matchParentSize()
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
         // Large Play Button
         Button(
             onClick = onPlayToggle,
@@ -1014,6 +1025,7 @@ fun PlayerBar(
                 tint = TextMuted,
                 modifier = Modifier.size(18.dp)
             )
+        }
         }
     }
 }
