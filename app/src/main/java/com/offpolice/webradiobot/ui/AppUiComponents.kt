@@ -1717,7 +1717,9 @@ fun SettingsTab(
             Triple(AppLanguageSetting.RU, "language_ru", null),
             Triple(AppLanguageSetting.UK, "language_uk", null),
             Triple(AppLanguageSetting.JA, "language_ja", null),
-            Triple(AppLanguageSetting.KO, "language_ko", null)
+            Triple(AppLanguageSetting.KO, "language_ko", null),
+            Triple(AppLanguageSetting.ZH_CN, "language_zh_cn", null),
+            Triple(AppLanguageSetting.ZH_TW, "language_zh_tw", null)
         )
     }
 

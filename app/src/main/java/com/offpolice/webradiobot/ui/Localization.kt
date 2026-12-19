@@ -10,7 +10,9 @@ enum class AppLanguageSetting {
     RU,
     UK,
     JA,
-    KO
+    KO,
+    ZH_CN,
+    ZH_TW
 }
 
 enum class AppThemeSetting {
@@ -57,6 +59,8 @@ object Loc {
         "language_uk" to "Ukrainian",
         "language_ja" to "Japanese",
         "language_ko" to "Korean",
+        "language_zh_cn" to "Chinese (Simplified)",
+        "language_zh_tw" to "Chinese (Traditional)",
         "theme_system" to "System",
         "theme_light" to "Light",
         "theme_dark" to "Dark",
@@ -125,6 +129,8 @@ object Loc {
         "language_uk" to "Украинский",
         "language_ja" to "Японский",
         "language_ko" to "Корейский",
+        "language_zh_cn" to "Китайский (упрощённый)",
+        "language_zh_tw" to "Китайский (традиционный)",
         "theme_system" to "Система",
         "theme_light" to "Светлая",
         "theme_dark" to "Темная",
@@ -193,6 +199,8 @@ object Loc {
         "language_uk" to "Українська",
         "language_ja" to "Японська",
         "language_ko" to "Корейська",
+        "language_zh_cn" to "Китайська (спрощена)",
+        "language_zh_tw" to "Китайська (традиційна)",
         "theme_system" to "Система",
         "theme_light" to "Світла",
         "theme_dark" to "Темна",
@@ -261,6 +269,8 @@ object Loc {
         "language_uk" to "ウクライナ語",
         "language_ja" to "日本語",
         "language_ko" to "韓国語",
+        "language_zh_cn" to "中国語（簡体字）",
+        "language_zh_tw" to "中国語（繁体字）",
         "theme_system" to "システム",
         "theme_light" to "ライト",
         "theme_dark" to "ダーク",
@@ -329,6 +339,8 @@ object Loc {
         "language_uk" to "우크라이나어",
         "language_ja" to "일본어",
         "language_ko" to "한국어",
+        "language_zh_cn" to "중국어(간체)",
+        "language_zh_tw" to "중국어(번체)",
         "theme_system" to "시스템",
         "theme_light" to "라이트",
         "theme_dark" to "다크",
@@ -368,15 +380,168 @@ object Loc {
         "no_track_metadata" to "실시간 인터넷 라디오"
     )
 
+    private val zhCn = mapOf(
+        "app_subtitle" to "来自世界各地的数千个广播电台",
+        "loading_tagline" to "来自世界各地的数千个广播电台",
+        "search_placeholder" to "搜索电台...",
+        "all_stations" to "全部广播电台",
+        "nothing_found" to "未找到结果",
+        "no_title" to "无标题",
+        "select_station" to "请选择电台",
+        "playing" to "播放中",
+        "buffering" to "缓冲中...",
+        "paused" to "已暂停",
+        "error" to "错误",
+        "idle" to "空闲",
+        "tab_radio" to "电台",
+        "tab_favorites" to "收藏",
+        "tab_settings" to "设置",
+        "empty_favorites" to "暂无收藏电台",
+        "about_text" to "收听来自世界各地的数千个广播电台。将喜爱的电台添加到收藏夹以便快速访问。",
+        "version_info" to "版本 %s • Android 应用",
+        "api_error" to "加载电台时发生网络错误",
+        "setting_language" to "语言",
+        "setting_theme" to "主题",
+        "about_heading" to "关于我们",
+        "language_auto" to "跟随系统",
+        "language_en" to "英语",
+        "language_ru" to "俄语",
+        "language_uk" to "乌克兰语",
+        "language_ja" to "日语",
+        "language_ko" to "韩语",
+        "language_zh_cn" to "简体中文",
+        "language_zh_tw" to "繁体中文",
+        "theme_system" to "跟随系统",
+        "theme_light" to "浅色",
+        "theme_dark" to "深色",
+        "language_default_hint" to "系统默认",
+        "theme_default_hint" to "系统默认",
+        "socials_heading" to "实用链接",
+        "link_dev_api" to "开发者 API!",
+        "state_init" to "正在初始化...",
+        "state_resources" to "正在加载资源...",
+        "state_connecting" to "正在连接服务器...",
+        "state_stations" to "正在获取电台列表...",
+        "state_ready" to "准备就绪！",
+        "btn_cancel" to "取消",
+        "scroll_to_top" to "返回顶部",
+        "setting_updates" to "更新",
+        "check_updates" to "检查更新",
+        "checking_updates" to "正在检查更新...",
+        "current_version" to "当前版本",
+        "latest_version_installed" to "已安装最新版本",
+        "new_version_available" to "发现新版本",
+        "update_now" to "立即更新",
+        "update_later" to "稍后",
+        "downloading_update" to "正在下载更新...",
+        "install_update" to "安装",
+        "update_downloaded" to "更新已下载",
+        "update_error" to "更新错误",
+        "changelog_title" to "更新内容：",
+        "no_changelog" to "暂无更新说明",
+        "permission_unknown_sources" to "请在设置中允许安装来自此来源的应用",
+        "open_settings" to "设置",
+        "update_size" to "大小",
+        "repo_label" to "仓库：OFFpolice/Radio-Apps",
+        "no_apk_found" to "此版本中未找到 APK 文件",
+        "now_playing" to "正在播放",
+        "live_radio" to "直播",
+        "tap_to_play" to "点击播放按钮开始收听",
+        "no_track_metadata" to "在线网络广播"
+    )
+
+    private val zhTw = mapOf(
+        "app_subtitle" to "來自世界各地的數千個廣播電台",
+        "loading_tagline" to "來自世界各地的數千個廣播電台",
+        "search_placeholder" to "搜尋電台...",
+        "all_stations" to "全部廣播電台",
+        "nothing_found" to "找不到結果",
+        "no_title" to "無標題",
+        "select_station" to "請選擇電台",
+        "playing" to "播放中",
+        "buffering" to "緩衝中...",
+        "paused" to "已暫停",
+        "error" to "錯誤",
+        "idle" to "閒置",
+        "tab_radio" to "電台",
+        "tab_favorites" to "收藏",
+        "tab_settings" to "設定",
+        "empty_favorites" to "尚無收藏電台",
+        "about_text" to "收聽來自世界各地的數千個廣播電台。將喜愛的電台加入收藏以便快速存取。",
+        "version_info" to "版本 %s • Android 應用程式",
+        "api_error" to "載入電台時發生網路錯誤",
+        "setting_language" to "語言",
+        "setting_theme" to "主題",
+        "about_heading" to "關於我們",
+        "language_auto" to "跟隨系統",
+        "language_en" to "英語",
+        "language_ru" to "俄語",
+        "language_uk" to "烏克蘭語",
+        "language_ja" to "日語",
+        "language_ko" to "韓語",
+        "language_zh_cn" to "簡體中文",
+        "language_zh_tw" to "繁體中文",
+        "theme_system" to "跟隨系統",
+        "theme_light" to "淺色",
+        "theme_dark" to "深色",
+        "language_default_hint" to "系統預設",
+        "theme_default_hint" to "系統預設",
+        "socials_heading" to "實用連結",
+        "link_dev_api" to "開發者 API!",
+        "state_init" to "正在初始化...",
+        "state_resources" to "正在載入資源...",
+        "state_connecting" to "正在連線伺服器...",
+        "state_stations" to "正在取得電台清單...",
+        "state_ready" to "準備就緒！",
+        "btn_cancel" to "取消",
+        "scroll_to_top" to "返回頂部",
+        "setting_updates" to "更新",
+        "check_updates" to "檢查更新",
+        "checking_updates" to "正在檢查更新...",
+        "current_version" to "目前版本",
+        "latest_version_installed" to "已安裝最新版本",
+        "new_version_available" to "發現新版本",
+        "update_now" to "立即更新",
+        "update_later" to "稍後",
+        "downloading_update" to "正在下載更新...",
+        "install_update" to "安裝",
+        "update_downloaded" to "更新已下載",
+        "update_error" to "更新錯誤",
+        "changelog_title" to "更新內容：",
+        "no_changelog" to "暫無更新說明",
+        "permission_unknown_sources" to "請在設定中允許安裝來自此來源的應用程式",
+        "open_settings" to "設定",
+        "update_size" to "大小",
+        "repo_label" to "儲存庫：OFFpolice/Radio-Apps",
+        "no_apk_found" to "此版本中找不到 APK 檔案",
+        "now_playing" to "正在播放",
+        "live_radio" to "直播",
+        "tap_to_play" to "點擊播放按鈕開始收聽",
+        "no_track_metadata" to "線上網路廣播"
+    )
+
     fun get(key: String, setting: AppLanguageSetting): String {
         val lang = when (setting) {
             AppLanguageSetting.AUTO -> {
-                val sysLang = java.util.Locale.getDefault().language
-                when (sysLang) {
+                val locale = java.util.Locale.getDefault()
+                when (locale.language) {
                     "ru" -> ru
                     "uk" -> uk
                     "ja" -> ja
                     "ko" -> ko
+                    "zh" -> {
+                        val script = locale.script
+                        val country = locale.country
+                        if (script.equals("Hant", ignoreCase = true) ||
+                            country.equals("TW", ignoreCase = true) ||
+                            country.equals("HK", ignoreCase = true) ||
+                            country.equals("MO", ignoreCase = true)
+                        ) {
+                            zhTw
+                        } else {
+                            zhCn
+                        }
+                    }
                     else -> en
                 }
             }
@@ -385,6 +550,8 @@ object Loc {
             AppLanguageSetting.UK -> uk
             AppLanguageSetting.JA -> ja
             AppLanguageSetting.KO -> ko
+            AppLanguageSetting.ZH_CN -> zhCn
+            AppLanguageSetting.ZH_TW -> zhTw
         }
         return lang[key] ?: en[key] ?: key
     }
