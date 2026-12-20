@@ -43,6 +43,7 @@ class RadioPlayerManager private constructor(private val context: Context) {
 
     private val appContext = context.applicationContext
     private var exoPlayer: ExoPlayer? = null
+    val equalizerProcessor = TwelveBandEqualizerProcessor()
     val audioAnalyzer = AudioRhythmAnalyzer()
 
     companion object {
@@ -169,7 +170,7 @@ class RadioPlayerManager private constructor(private val context: Context) {
                 return DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessors(arrayOf(TeeAudioProcessor(audioAnalyzer)))
+                    .setAudioProcessors(arrayOf(equalizerProcessor, TeeAudioProcessor(audioAnalyzer)))
                     .build()
             }
         }.apply {

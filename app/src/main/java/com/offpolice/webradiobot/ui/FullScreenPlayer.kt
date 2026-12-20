@@ -70,6 +70,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,6 +83,7 @@ import coil.compose.AsyncImage
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.size.Precision
+import com.offpolice.webradiobot.R
 import com.offpolice.webradiobot.data.isValidFaviconUrl
 import com.offpolice.webradiobot.player.AudioRhythmAnalyzer
 import com.offpolice.webradiobot.player.PlaybackState
@@ -109,8 +111,15 @@ fun FullScreenPlayer(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isEqualizerOpen by viewModel.isEqualizerOpen.collectAsStateWithLifecycle()
+    val equalizerState by viewModel.equalizerState.collectAsStateWithLifecycle()
+
     BackHandler {
-        onDismiss()
+        if (isEqualizerOpen) {
+            viewModel.showEqualizer(false)
+        } else {
+            onDismiss()
+        }
     }
 
     val currentUrl by viewModel.playerManager.currentUrl.collectAsStateWithLifecycle()
@@ -146,6 +155,7 @@ fun FullScreenPlayer(
     val onNext = remember(viewModel) { { viewModel.playNextStation() } }
     val onPrev = remember(viewModel) { { viewModel.playPreviousStation() } }
     val onToggleFavorite = remember(viewModel) { { viewModel.toggleCurrentStationFavorite() } }
+    val onOpenEqualizer = remember(viewModel) { { viewModel.showEqualizer(true) } }
 
     FullScreenPlayerContent(
         currentUrl = currentUrl,
@@ -155,6 +165,7 @@ fun FullScreenPlayer(
         currentFavicon = currentFavicon,
         playbackState = playbackState,
         isFavorite = isFavorite,
+        isEqualizerEnabled = equalizerState.enabled,
         topTags = topTags,
         streamSpec = streamSpec,
         onDismiss = onDismiss,
@@ -162,9 +173,21 @@ fun FullScreenPlayer(
         onNext = onNext,
         onPrev = onPrev,
         onToggleFavorite = onToggleFavorite,
+        onOpenEqualizer = onOpenEqualizer,
         audioAnalyzer = viewModel.playerManager.audioAnalyzer,
         modifier = modifier
     )
+
+    if (isEqualizerOpen) {
+        EqualizerBottomSheet(
+            state = equalizerState,
+            onDismiss = { viewModel.showEqualizer(false) },
+            onToggleEnabled = { viewModel.setEqualizerEnabled(it) },
+            onBandGainChange = { index, gain -> viewModel.setEqualizerBandGain(index, gain) },
+            onSelectPreset = { preset -> viewModel.selectEqualizerPreset(preset) },
+            onReset = { viewModel.resetEqualizer() }
+        )
+    }
 }
 
 @Composable
@@ -176,6 +199,7 @@ fun FullScreenPlayerContent(
     currentFavicon: String?,
     playbackState: PlaybackState,
     isFavorite: Boolean,
+    isEqualizerEnabled: Boolean = false,
     topTags: Triple<String?, String?, String?>?,
     streamSpec: String?,
     onDismiss: () -> Unit,
@@ -183,6 +207,7 @@ fun FullScreenPlayerContent(
     onNext: () -> Unit,
     onPrev: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onOpenEqualizer: () -> Unit = {},
     audioAnalyzer: AudioRhythmAnalyzer? = null,
     modifier: Modifier = Modifier
 ) {
@@ -267,12 +292,14 @@ fun FullScreenPlayerContent(
                         FullScreenTopBar(
                             hasStation = hasStation,
                             isFavorite = isFavorite,
+                            isEqualizerEnabled = isEqualizerEnabled,
                             playbackState = playbackState,
                             onDismiss = onDismiss,
-                            onToggleFavorite = onToggleFavorite
+                            onToggleFavorite = onToggleFavorite,
+                            onOpenEqualizer = onOpenEqualizer
                         )
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         Row(
                             modifier = Modifier
@@ -282,7 +309,7 @@ fun FullScreenPlayerContent(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(24.dp)
                         ) {
-                            val artSize = (availableHeight - 100.dp).coerceIn(120.dp, 220.dp)
+                            val artSize = (availableHeight - 138.dp).coerceIn(110.dp, 200.dp)
                             StationArtworkCard(
                                 faviconUrl = currentFavicon,
                                 isPlaying = isPlaying,
@@ -341,9 +368,11 @@ fun FullScreenPlayerContent(
                         FullScreenTopBar(
                             hasStation = hasStation,
                             isFavorite = isFavorite,
+                            isEqualizerEnabled = isEqualizerEnabled,
                             playbackState = playbackState,
                             onDismiss = onDismiss,
-                            onToggleFavorite = onToggleFavorite
+                            onToggleFavorite = onToggleFavorite,
+                            onOpenEqualizer = onOpenEqualizer
                         )
 
                         Spacer(modifier = Modifier.weight(0.6f))
@@ -390,13 +419,15 @@ fun FullScreenPlayerContent(
 private fun FullScreenTopBar(
     hasStation: Boolean,
     isFavorite: Boolean,
+    isEqualizerEnabled: Boolean,
     playbackState: PlaybackState,
     onDismiss: () -> Unit,
-    onToggleFavorite: () -> Unit
+    onToggleFavorite: () -> Unit,
+    onOpenEqualizer: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         IconButton(
@@ -416,7 +447,10 @@ private fun FullScreenTopBar(
             )
         }
 
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(top = 6.dp)
+        ) {
             Text(
                 text = stringLoc("now_playing").uppercase(),
                 fontSize = 11.sp,
@@ -432,22 +466,51 @@ private fun FullScreenTopBar(
             targetValue = if (isFavorite) PrimaryPink else TextSecondary,
             label = "fullscreen_fav_tint"
         )
-        IconButton(
-            onClick = onToggleFavorite,
-            enabled = hasStation,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(CardBg.copy(alpha = 0.7f))
-                .testTag("fullscreen_player_fav_btn")
+        val eqTint by animateColorAsState(
+            targetValue = if (isEqualizerEnabled) PrimaryPink else TextSecondary,
+            label = "fullscreen_eq_tint"
+        )
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
-                tint = if (hasStation) favTint else TextMuted,
-                modifier = Modifier.size(24.dp)
-            )
+            IconButton(
+                onClick = onToggleFavorite,
+                enabled = hasStation,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(CardBg.copy(alpha = 0.7f))
+                    .testTag("fullscreen_player_fav_btn")
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = if (isFavorite) "Remove from favorites" else "Add to favorites",
+                    tint = if (hasStation) favTint else TextMuted,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+
+            IconButton(
+                onClick = onOpenEqualizer,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(CardBg.copy(alpha = 0.7f))
+                    .testTag("fullscreen_player_eq_btn")
+            ) {
+                Icon(
+                    painter = painterResource(
+                        id = if (isEqualizerEnabled) R.drawable.ic_equalizer_filled else R.drawable.ic_equalizer_outlined
+                    ),
+                    contentDescription = stringLoc("eq_title"),
+                    tint = eqTint,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
     }
 }

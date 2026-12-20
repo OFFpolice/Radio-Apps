@@ -97,7 +97,20 @@ object Loc {
         "now_playing" to "Now Playing",
         "live_radio" to "LIVE",
         "tap_to_play" to "Tap play to listen",
-        "no_track_metadata" to "Live Internet Radio"
+        "no_track_metadata" to "Live Internet Radio",
+        "eq_title" to "Equalizer",
+        "eq_enabled" to "Active",
+        "eq_disabled" to "Off",
+        "eq_reset" to "Reset",
+        "eq_preset_flat" to "Flat",
+        "eq_preset_bass" to "Bass Boost",
+        "eq_preset_vocal" to "Vocal",
+        "eq_preset_rock" to "Rock",
+        "eq_preset_pop" to "Pop",
+        "eq_preset_electronic" to "Electronic",
+        "eq_preset_jazz" to "Jazz",
+        "eq_preset_classical" to "Classical",
+        "eq_preset_custom" to "Custom"
     )
 
     private val ru = mapOf(
@@ -167,7 +180,20 @@ object Loc {
         "now_playing" to "Сейчас играет",
         "live_radio" to "ЭФИР",
         "tap_to_play" to "Нажмите Play для запуска",
-        "no_track_metadata" to "Прямой интернет-эфир"
+        "no_track_metadata" to "Прямой интернет-эфир",
+        "eq_title" to "Эквалайзер",
+        "eq_enabled" to "Включён",
+        "eq_disabled" to "Выключен",
+        "eq_reset" to "Сброс",
+        "eq_preset_flat" to "Ровный",
+        "eq_preset_bass" to "Бас",
+        "eq_preset_vocal" to "Вокал",
+        "eq_preset_rock" to "Рок",
+        "eq_preset_pop" to "Поп",
+        "eq_preset_electronic" to "Электро",
+        "eq_preset_jazz" to "Джаз",
+        "eq_preset_classical" to "Классика",
+        "eq_preset_custom" to "Свой"
     )
 
     private val uk = mapOf(
@@ -237,7 +263,20 @@ object Loc {
         "now_playing" to "Зараз грає",
         "live_radio" to "ЕФІР",
         "tap_to_play" to "Натисніть Play для запуску",
-        "no_track_metadata" to "Прямий інтернет-ефір"
+        "no_track_metadata" to "Прямий інтернет-ефір",
+        "eq_title" to "Еквалайзер",
+        "eq_enabled" to "Увімкнено",
+        "eq_disabled" to "Вимкнено",
+        "eq_reset" to "Скинути",
+        "eq_preset_flat" to "Рівний",
+        "eq_preset_bass" to "Бас",
+        "eq_preset_vocal" to "Вокал",
+        "eq_preset_rock" to "Рок",
+        "eq_preset_pop" to "Поп",
+        "eq_preset_electronic" to "Електро",
+        "eq_preset_jazz" to "Джаз",
+        "eq_preset_classical" to "Класика",
+        "eq_preset_custom" to "Свій"
     )
 
     private val ja = mapOf(
@@ -307,7 +346,20 @@ object Loc {
         "now_playing" to "再生中",
         "live_radio" to "ライブ",
         "tap_to_play" to "再生をタップして聴く",
-        "no_track_metadata" to "インターネットラジオ生放送"
+        "no_track_metadata" to "インターネットラジオ生放送",
+        "eq_title" to "イコライザー",
+        "eq_enabled" to "オン",
+        "eq_disabled" to "オフ",
+        "eq_reset" to "リセット",
+        "eq_preset_flat" to "フラット",
+        "eq_preset_bass" to "重低音",
+        "eq_preset_vocal" to "ボーカル",
+        "eq_preset_rock" to "ロック",
+        "eq_preset_pop" to "ポップ",
+        "eq_preset_electronic" to "エレクトロ",
+        "eq_preset_jazz" to "ジャズ",
+        "eq_preset_classical" to "クラシック",
+        "eq_preset_custom" to "カスタム"
     )
 
     private val ko = mapOf(
@@ -377,7 +429,20 @@ object Loc {
         "now_playing" to "지금 재생 중",
         "live_radio" to "라이브",
         "tap_to_play" to "재생을 눌러 청취하세요",
-        "no_track_metadata" to "실시간 인터넷 라디오"
+        "no_track_metadata" to "실시간 인터넷 라디오",
+        "eq_title" to "이퀄라이저",
+        "eq_enabled" to "켜짐",
+        "eq_disabled" to "꺼짐",
+        "eq_reset" to "초기화",
+        "eq_preset_flat" to "플랫",
+        "eq_preset_bass" to "베이스 부스트",
+        "eq_preset_vocal" to "보컬",
+        "eq_preset_rock" to "록",
+        "eq_preset_pop" to "팝",
+        "eq_preset_electronic" to "일렉트로닉",
+        "eq_preset_jazz" to "재즈",
+        "eq_preset_classical" to "클래식",
+        "eq_preset_custom" to "사용자 지정"
     )
 
     private val zhCn = mapOf(
@@ -447,7 +512,20 @@ object Loc {
         "now_playing" to "正在播放",
         "live_radio" to "直播",
         "tap_to_play" to "点击播放按钮开始收听",
-        "no_track_metadata" to "在线网络广播"
+        "no_track_metadata" to "在线网络广播",
+        "eq_title" to "均衡器",
+        "eq_enabled" to "已开启",
+        "eq_disabled" to "已关闭",
+        "eq_reset" to "重置",
+        "eq_preset_flat" to "平衡",
+        "eq_preset_bass" to "重低音",
+        "eq_preset_vocal" to "人声",
+        "eq_preset_rock" to "摇滚",
+        "eq_preset_pop" to "流行",
+        "eq_preset_electronic" to "电子",
+        "eq_preset_jazz" to "爵士",
+        "eq_preset_classical" to "古典",
+        "eq_preset_custom" to "自定义"
     )
 
     private val zhTw = mapOf(
@@ -517,7 +595,20 @@ object Loc {
         "now_playing" to "正在播放",
         "live_radio" to "直播",
         "tap_to_play" to "點擊播放按鈕開始收聽",
-        "no_track_metadata" to "線上網路廣播"
+        "no_track_metadata" to "線上網路廣播",
+        "eq_title" to "等化器",
+        "eq_enabled" to "已開啟",
+        "eq_disabled" to "已關閉",
+        "eq_reset" to "重設",
+        "eq_preset_flat" to "平衡",
+        "eq_preset_bass" to "重低音",
+        "eq_preset_vocal" to "人聲",
+        "eq_preset_rock" to "搖滾",
+        "eq_preset_pop" to "流行",
+        "eq_preset_electronic" to "電子",
+        "eq_preset_jazz" to "爵士",
+        "eq_preset_classical" to "古典",
+        "eq_preset_custom" to "自訂"
     )
 
     fun get(key: String, setting: AppLanguageSetting): String {

@@ -1,0 +1,38 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Left fader rail -->
+    <path
+        android:pathData="M6,4 L6,20"
+        android:strokeWidth="2.0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Left filled knob -->
+    <path
+        android:pathData="M6,11.2 A2.8,2.8 0 1,0 6,16.8 A2.8,2.8 0 1,0 6,11.2 Z"
+        android:fillColor="#FFFFFFFF" />
+
+    <!-- Center fader rail -->
+    <path
+        android:pathData="M12,4 L12,20"
+        android:strokeWidth="2.0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Center filled knob -->
+    <path
+        android:pathData="M12,5.7 A2.8,2.8 0 1,0 12,11.3 A2.8,2.8 0 1,0 12,5.7 Z"
+        android:fillColor="#FFFFFFFF" />
+
+    <!-- Right fader rail -->
+    <path
+        android:pathData="M18,4 L18,20"
+        android:strokeWidth="2.0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Right filled knob -->
+    <path
+        android:pathData="M18,10.7 A2.8,2.8 0 1,0 18,16.3 A2.8,2.8 0 1,0 18,10.7 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

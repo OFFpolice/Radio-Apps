@@ -6,9 +6,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.compose.runtime.Immutable
 import com.offpolice.webradiobot.data.ApiStation
 import com.offpolice.webradiobot.data.FavoriteStation
 import com.offpolice.webradiobot.data.RadioRepository
+import com.offpolice.webradiobot.player.EQUALIZER_BAND_COUNT
+import com.offpolice.webradiobot.player.EQUALIZER_MAX_DB
+import com.offpolice.webradiobot.player.EQUALIZER_MIN_DB
+import com.offpolice.webradiobot.player.EqualizerPreset
 import com.offpolice.webradiobot.player.PlaybackState
 import com.offpolice.webradiobot.player.RadioPlayerManager
 import com.offpolice.webradiobot.updater.AppUpdateManager
@@ -38,6 +43,13 @@ enum class AppTab {
     FAVORITES,
     SETTINGS
 }
+
+@Immutable
+data class EqualizerUiState(
+    val enabled: Boolean = false,
+    val preset: EqualizerPreset = EqualizerPreset.FLAT,
+    val bandGains: List<Float> = List(EQUALIZER_BAND_COUNT) { 0f }
+)
 
 @OptIn(FlowPreview::class)
 class RadioViewModel(private val application: Application) : AndroidViewModel(application) {
@@ -91,6 +103,89 @@ class RadioViewModel(private val application: Application) : AndroidViewModel(ap
 
     fun showFullScreenPlayer(show: Boolean) {
         _isFullScreenPlayerOpen.value = show
+    }
+
+    private val _isEqualizerOpen = MutableStateFlow(false)
+    val isEqualizerOpen: StateFlow<Boolean> = _isEqualizerOpen.asStateFlow()
+
+    fun showEqualizer(show: Boolean) {
+        _isEqualizerOpen.value = show
+    }
+
+    private val _equalizerState = MutableStateFlow(loadEqualizerState())
+    val equalizerState: StateFlow<EqualizerUiState> = _equalizerState.asStateFlow()
+
+    private fun loadEqualizerState(): EqualizerUiState {
+        val enabled = sharedPrefs.getBoolean("eq_enabled", false)
+        val presetName = sharedPrefs.getString("eq_preset", EqualizerPreset.FLAT.name)
+        val preset = EqualizerPreset.entries.firstOrNull { it.name == presetName } ?: EqualizerPreset.FLAT
+        val rawGains = sharedPrefs.getString("eq_gains", null)
+        val parsed = rawGains
+            ?.split(",")
+            ?.mapNotNull { it.trim().toFloatOrNull()?.coerceIn(EQUALIZER_MIN_DB, EQUALIZER_MAX_DB) }
+        val gains = if (parsed != null && parsed.size == EQUALIZER_BAND_COUNT) {
+            parsed
+        } else {
+            preset.gainsDb.toList()
+        }
+        return EqualizerUiState(enabled = enabled, preset = preset, bandGains = gains)
+    }
+
+    private fun persistEqualizerState(state: EqualizerUiState) {
+        sharedPrefs.edit()
+            .putBoolean("eq_enabled", state.enabled)
+            .putString("eq_preset", state.preset.name)
+            .putString("eq_gains", state.bandGains.joinToString(",") { "%.2f".format(java.util.Locale.US, it) })
+            .apply()
+    }
+
+    fun setEqualizerEnabled(enabled: Boolean) {
+        val updated = _equalizerState.value.copy(enabled = enabled)
+        _equalizerState.value = updated
+        playerManager.equalizerProcessor.setEnabled(enabled)
+        persistEqualizerState(updated)
+    }
+
+    fun setEqualizerBandGain(bandIndex: Int, gainDb: Float) {
+        if (bandIndex !in 0 until EQUALIZER_BAND_COUNT) return
+        val clamped = gainDb.coerceIn(EQUALIZER_MIN_DB, EQUALIZER_MAX_DB)
+        val cur = _equalizerState.value
+        val nextGains = cur.bandGains.toMutableList()
+        nextGains[bandIndex] = clamped
+        val updated = cur.copy(
+            enabled = true,
+            preset = EqualizerPreset.CUSTOM,
+            bandGains = nextGains
+        )
+        _equalizerState.value = updated
+        playerManager.equalizerProcessor.setEnabled(true)
+        playerManager.equalizerProcessor.setBandGainDb(bandIndex, clamped)
+        persistEqualizerState(updated)
+    }
+
+    fun selectEqualizerPreset(preset: EqualizerPreset) {
+        if (preset == EqualizerPreset.CUSTOM) return
+        val gains = preset.gainsDb.toList()
+        val updated = EqualizerUiState(
+            enabled = true,
+            preset = preset,
+            bandGains = gains
+        )
+        _equalizerState.value = updated
+        playerManager.equalizerProcessor.setAllGainsDb(preset.gainsDb)
+        playerManager.equalizerProcessor.setEnabled(true)
+        persistEqualizerState(updated)
+    }
+
+    fun resetEqualizer() {
+        val flatGains = EqualizerPreset.FLAT.gainsDb
+        val updated = _equalizerState.value.copy(
+            preset = EqualizerPreset.FLAT,
+            bandGains = flatGains.toList()
+        )
+        _equalizerState.value = updated
+        playerManager.equalizerProcessor.setAllGainsDb(flatGains)
+        persistEqualizerState(updated)
     }
 
     private val _activeTab = MutableStateFlow(AppTab.RADIO)
@@ -149,6 +244,10 @@ class RadioViewModel(private val application: Application) : AndroidViewModel(ap
         playerManager.onPreviousStation = {
             playPreviousStation()
         }
+        // Apply persisted 12-band equalizer settings right away
+        val initialEq = _equalizerState.value
+        playerManager.equalizerProcessor.setAllGainsDb(initialEq.bandGains.toFloatArray())
+        playerManager.equalizerProcessor.setEnabled(initialEq.enabled)
 
         // 1. Startup loading flow: show loading screen, load cache instantly, then fetch fresh data
         viewModelScope.launch {
