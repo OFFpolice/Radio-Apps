@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.PlayArrow
@@ -56,8 +57,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -113,12 +116,13 @@ fun FullScreenPlayer(
 ) {
     val isEqualizerOpen by viewModel.isEqualizerOpen.collectAsStateWithLifecycle()
     val equalizerState by viewModel.equalizerState.collectAsStateWithLifecycle()
+    var showTrackActions by remember { mutableStateOf(false) }
 
     BackHandler {
-        if (isEqualizerOpen) {
-            viewModel.showEqualizer(false)
-        } else {
-            onDismiss()
+        when {
+            showTrackActions -> showTrackActions = false
+            isEqualizerOpen -> viewModel.showEqualizer(false)
+            else -> onDismiss()
         }
     }
 
@@ -156,6 +160,18 @@ fun FullScreenPlayer(
     val onPrev = remember(viewModel) { { viewModel.playPreviousStation() } }
     val onToggleFavorite = remember(viewModel) { { viewModel.toggleCurrentStationFavorite() } }
     val onOpenEqualizer = remember(viewModel) { { viewModel.showEqualizer(true) } }
+    val onOpenTrackActions = remember { { showTrackActions = true } }
+
+    val searchQuery = remember(currentArtist, currentTrackTitle, currentName) {
+        when {
+            !currentArtist.isNullOrBlank() && !currentTrackTitle.isNullOrBlank() ->
+                "${currentArtist.orEmpty().trim()} - ${currentTrackTitle.orEmpty().trim()}"
+            !currentTrackTitle.isNullOrBlank() -> currentTrackTitle.orEmpty().trim()
+            !currentArtist.isNullOrBlank() -> currentArtist.orEmpty().trim()
+            !currentName.isNullOrBlank() -> currentName.orEmpty().trim()
+            else -> ""
+        }
+    }
 
     FullScreenPlayerContent(
         currentUrl = currentUrl,
@@ -174,6 +190,7 @@ fun FullScreenPlayer(
         onPrev = onPrev,
         onToggleFavorite = onToggleFavorite,
         onOpenEqualizer = onOpenEqualizer,
+        onOpenTrackActions = onOpenTrackActions,
         audioAnalyzer = viewModel.playerManager.audioAnalyzer,
         modifier = modifier
     )
@@ -186,6 +203,13 @@ fun FullScreenPlayer(
             onBandGainChange = { index, gain -> viewModel.setEqualizerBandGain(index, gain) },
             onSelectPreset = { preset -> viewModel.selectEqualizerPreset(preset) },
             onReset = { viewModel.resetEqualizer() }
+        )
+    }
+
+    if (showTrackActions && searchQuery.isNotBlank()) {
+        TrackActionsSheet(
+            query = searchQuery,
+            onDismiss = { showTrackActions = false }
         )
     }
 }
@@ -208,6 +232,7 @@ fun FullScreenPlayerContent(
     onPrev: () -> Unit,
     onToggleFavorite: () -> Unit,
     onOpenEqualizer: () -> Unit = {},
+    onOpenTrackActions: () -> Unit = {},
     audioAnalyzer: AudioRhythmAnalyzer? = null,
     modifier: Modifier = Modifier
 ) {
@@ -332,7 +357,8 @@ fun FullScreenPlayerContent(
                                     topTags = topTags,
                                     streamSpec = streamSpec,
                                     playbackState = playbackState,
-                                    compact = true
+                                    compact = true,
+                                    onOpenTrackActions = onOpenTrackActions
                                 )
 
                                 PlayerControlsRow(
@@ -394,7 +420,8 @@ fun FullScreenPlayerContent(
                             topTags = topTags,
                             streamSpec = streamSpec,
                             playbackState = playbackState,
-                            compact = false
+                            compact = false,
+                            onOpenTrackActions = onOpenTrackActions
                         )
 
                         Spacer(modifier = Modifier.weight(0.6f))
@@ -669,7 +696,8 @@ private fun StationMetadataSection(
     topTags: Triple<String?, String?, String?>?,
     streamSpec: String?,
     playbackState: PlaybackState,
-    compact: Boolean
+    compact: Boolean,
+    onOpenTrackActions: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -703,18 +731,42 @@ private fun StationMetadataSection(
 
         val hasTrackMeta = !currentArtist.isNullOrBlank() || !currentTrackTitle.isNullOrBlank()
 
-        Text(
-            text = trackInfoText,
-            fontSize = if (compact) 14.sp else 16.sp,
-            fontWeight = if (hasTrackMeta) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (hasTrackMeta) PrimaryPink else TextSecondary,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .basicMarquee()
-                .testTag("fullscreen_player_track_info")
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = trackInfoText,
+                fontSize = if (compact) 14.sp else 16.sp,
+                fontWeight = if (hasTrackMeta) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (hasTrackMeta) PrimaryPink else TextSecondary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .basicMarquee()
+                    .testTag("fullscreen_player_track_info")
+            )
+
+            if (hasStation) {
+                IconButton(
+                    onClick = onOpenTrackActions,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(48.dp)
+                        .testTag("fullscreen_player_track_actions_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringLoc("track_actions_title"),
+                        tint = if (hasTrackMeta) PrimaryPink else TextSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
 
         val tag1 = topTags?.first
         val tag2 = topTags?.second

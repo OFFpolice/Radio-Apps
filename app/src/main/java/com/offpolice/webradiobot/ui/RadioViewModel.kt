@@ -105,6 +105,16 @@ class RadioViewModel(private val application: Application) : AndroidViewModel(ap
         _isFullScreenPlayerOpen.value = show
     }
 
+    private val _hasAcceptedLegal = MutableStateFlow(
+        sharedPrefs.getBoolean("legal_accepted", false)
+    )
+    val hasAcceptedLegal: StateFlow<Boolean> = _hasAcceptedLegal.asStateFlow()
+
+    fun acceptLegalTerms() {
+        _hasAcceptedLegal.value = true
+        sharedPrefs.edit().putBoolean("legal_accepted", true).apply()
+    }
+
     private val _isEqualizerOpen = MutableStateFlow(false)
     val isEqualizerOpen: StateFlow<Boolean> = _isEqualizerOpen.asStateFlow()
 

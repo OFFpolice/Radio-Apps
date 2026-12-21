@@ -110,7 +110,34 @@ object Loc {
         "eq_preset_electronic" to "Electronic",
         "eq_preset_jazz" to "Jazz",
         "eq_preset_classical" to "Classical",
-        "eq_preset_custom" to "Custom"
+        "eq_preset_deep_bass" to "Deep Bass",
+        "eq_preset_treble" to "Treble",
+        "eq_preset_hip_hop" to "Hip-Hop",
+        "eq_preset_dance" to "Dance",
+        "eq_preset_lounge" to "Lounge",
+        "eq_preset_acoustic" to "Acoustic",
+        "eq_preset_metal" to "Metal",
+        "eq_preset_rnb" to "R&B",
+        "eq_preset_podcast" to "Podcast",
+        "eq_preset_car" to "Car Audio",
+        "eq_preset_headphones" to "Headphones",
+        "eq_preset_night" to "Late Night",
+        "eq_preset_custom" to "Custom",
+        "track_actions_title" to "Track Actions",
+        "action_copy" to "Copy",
+        "action_copied" to "Copied",
+        "action_search_google" to "Search in Google",
+        "action_search_youtube" to "Search in YouTube",
+        "action_search_yt_music" to "Search in YouTube Music",
+        "action_open_error" to "No app found to open link",
+        "legal_heading" to "Legal",
+        "privacy_policy" to "Privacy Policy",
+        "terms_of_use" to "Terms of Use",
+        "legal_close" to "Close",
+        "legal_consent_title" to "Welcome to WebRadioBot",
+        "legal_consent_body" to "Before you start listening, please review and accept our Privacy Policy and Terms of Use.",
+        "legal_consent_checkbox" to "I have read and accept the Privacy Policy and Terms of Use",
+        "legal_consent_accept" to "Accept & Continue"
     )
 
     private val ru = mapOf(
@@ -193,7 +220,34 @@ object Loc {
         "eq_preset_electronic" to "Электро",
         "eq_preset_jazz" to "Джаз",
         "eq_preset_classical" to "Классика",
-        "eq_preset_custom" to "Свой"
+        "eq_preset_deep_bass" to "Глубокий бас",
+        "eq_preset_treble" to "Высокие",
+        "eq_preset_hip_hop" to "Хип-хоп",
+        "eq_preset_dance" to "Танцевальная",
+        "eq_preset_lounge" to "Лаунж",
+        "eq_preset_acoustic" to "Акустика",
+        "eq_preset_metal" to "Метал",
+        "eq_preset_rnb" to "R&B",
+        "eq_preset_podcast" to "Подкаст",
+        "eq_preset_car" to "В авто",
+        "eq_preset_headphones" to "Наушники",
+        "eq_preset_night" to "Ночной режим",
+        "eq_preset_custom" to "Свой",
+        "track_actions_title" to "Действия с названием",
+        "action_copy" to "Копировать",
+        "action_copied" to "Скопировано",
+        "action_search_google" to "Найти в Google",
+        "action_search_youtube" to "Найти в YouTube",
+        "action_search_yt_music" to "Найти в YouTube Music",
+        "action_open_error" to "Не найдено приложение для открытия ссылки",
+        "legal_heading" to "Правовая информация",
+        "privacy_policy" to "Политика конфиденциальности",
+        "terms_of_use" to "Условия использования",
+        "legal_close" to "Закрыть",
+        "legal_consent_title" to "Добро пожаловать в WebRadioBot",
+        "legal_consent_body" to "Перед началом работы ознакомьтесь с Политикой конфиденциальности и Условиями использования и примите их.",
+        "legal_consent_checkbox" to "Я прочитал(а) и принимаю Политику конфиденциальности и Условия использования",
+        "legal_consent_accept" to "Принять и продолжить"
     )
 
     private val uk = mapOf(
@@ -276,7 +330,34 @@ object Loc {
         "eq_preset_electronic" to "Електро",
         "eq_preset_jazz" to "Джаз",
         "eq_preset_classical" to "Класика",
-        "eq_preset_custom" to "Свій"
+        "eq_preset_deep_bass" to "Глибокий бас",
+        "eq_preset_treble" to "Високі",
+        "eq_preset_hip_hop" to "Хіп-хоп",
+        "eq_preset_dance" to "Танцювальна",
+        "eq_preset_lounge" to "Лаунж",
+        "eq_preset_acoustic" to "Акустика",
+        "eq_preset_metal" to "Метал",
+        "eq_preset_rnb" to "R&B",
+        "eq_preset_podcast" to "Подкаст",
+        "eq_preset_car" to "В авто",
+        "eq_preset_headphones" to "Навушники",
+        "eq_preset_night" to "Нічний режим",
+        "eq_preset_custom" to "Свій",
+        "track_actions_title" to "Дії з назвою",
+        "action_copy" to "Копіювати",
+        "action_copied" to "Скопійовано",
+        "action_search_google" to "Знайти в Google",
+        "action_search_youtube" to "Знайти в YouTube",
+        "action_search_yt_music" to "Знайти в YouTube Music",
+        "action_open_error" to "Не знайдено програму для відкриття посилання",
+        "legal_heading" to "Правова інформація",
+        "privacy_policy" to "Політика конфіденційності",
+        "terms_of_use" to "Умови використання",
+        "legal_close" to "Закрити",
+        "legal_consent_title" to "Ласкаво просимо до WebRadioBot",
+        "legal_consent_body" to "Перед початком роботи ознайомтеся з Політикою конфіденційності та Умовами використання і прийміть їх.",
+        "legal_consent_checkbox" to "Я прочитав(ла) та приймаю Політику конфіденційності й Умови використання",
+        "legal_consent_accept" to "Прийняти та продовжити"
     )
 
     private val ja = mapOf(
@@ -359,7 +440,34 @@ object Loc {
         "eq_preset_electronic" to "エレクトロ",
         "eq_preset_jazz" to "ジャズ",
         "eq_preset_classical" to "クラシック",
-        "eq_preset_custom" to "カスタム"
+        "eq_preset_deep_bass" to "ディープベース",
+        "eq_preset_treble" to "高音強調",
+        "eq_preset_hip_hop" to "ヒップホップ",
+        "eq_preset_dance" to "ダンス",
+        "eq_preset_lounge" to "ラウンジ",
+        "eq_preset_acoustic" to "アコースティック",
+        "eq_preset_metal" to "メタル",
+        "eq_preset_rnb" to "R&B",
+        "eq_preset_podcast" to "ポッドキャスト",
+        "eq_preset_car" to "カーオーディオ",
+        "eq_preset_headphones" to "ヘッドホン",
+        "eq_preset_night" to "ナイトモード",
+        "eq_preset_custom" to "カスタム",
+        "track_actions_title" to "曲名の操作",
+        "action_copy" to "コピー",
+        "action_copied" to "コピーしました",
+        "action_search_google" to "Googleで検索",
+        "action_search_youtube" to "YouTubeで検索",
+        "action_search_yt_music" to "YouTube Musicで検索",
+        "action_open_error" to "リンクを開くアプリが見つかりません",
+        "legal_heading" to "法的情報",
+        "privacy_policy" to "プライバシーポリシー",
+        "terms_of_use" to "利用規約",
+        "legal_close" to "閉じる",
+        "legal_consent_title" to "WebRadioBotへようこそ",
+        "legal_consent_body" to "ご利用を開始する前に、プライバシーポリシーと利用規約をご確認のうえ同意してください。",
+        "legal_consent_checkbox" to "プライバシーポリシーと利用規約を読み、同意します",
+        "legal_consent_accept" to "同意して続ける"
     )
 
     private val ko = mapOf(
@@ -442,7 +550,34 @@ object Loc {
         "eq_preset_electronic" to "일렉트로닉",
         "eq_preset_jazz" to "재즈",
         "eq_preset_classical" to "클래식",
-        "eq_preset_custom" to "사용자 지정"
+        "eq_preset_deep_bass" to "딥 베이스",
+        "eq_preset_treble" to "고음 강화",
+        "eq_preset_hip_hop" to "힙합",
+        "eq_preset_dance" to "댄스",
+        "eq_preset_lounge" to "라운지",
+        "eq_preset_acoustic" to "어쿠스틱",
+        "eq_preset_metal" to "메탈",
+        "eq_preset_rnb" to "R&B",
+        "eq_preset_podcast" to "팟캐스트",
+        "eq_preset_car" to "차량용",
+        "eq_preset_headphones" to "헤드폰",
+        "eq_preset_night" to "야간 모드",
+        "eq_preset_custom" to "사용자 지정",
+        "track_actions_title" to "제목 작업",
+        "action_copy" to "복사",
+        "action_copied" to "복사됨",
+        "action_search_google" to "Google에서 검색",
+        "action_search_youtube" to "YouTube에서 검색",
+        "action_search_yt_music" to "YouTube Music에서 검색",
+        "action_open_error" to "링크를 열 앱을 찾을 수 없습니다",
+        "legal_heading" to "법적 정보",
+        "privacy_policy" to "개인정보 처리방침",
+        "terms_of_use" to "이용약관",
+        "legal_close" to "닫기",
+        "legal_consent_title" to "WebRadioBot에 오신 것을 환영합니다",
+        "legal_consent_body" to "사용을 시작하기 전에 개인정보 처리방침과 이용약관을 확인하고 동의해 주세요.",
+        "legal_consent_checkbox" to "개인정보 처리방침 및 이용약관을 읽었으며 이에 동의합니다",
+        "legal_consent_accept" to "동의하고 계속하기"
     )
 
     private val zhCn = mapOf(
@@ -525,7 +660,34 @@ object Loc {
         "eq_preset_electronic" to "电子",
         "eq_preset_jazz" to "爵士",
         "eq_preset_classical" to "古典",
-        "eq_preset_custom" to "自定义"
+        "eq_preset_deep_bass" to "深沉低音",
+        "eq_preset_treble" to "高音增强",
+        "eq_preset_hip_hop" to "嘻哈",
+        "eq_preset_dance" to "舞曲",
+        "eq_preset_lounge" to "轻音乐",
+        "eq_preset_acoustic" to "原声",
+        "eq_preset_metal" to "金属",
+        "eq_preset_rnb" to "R&B",
+        "eq_preset_podcast" to "播客",
+        "eq_preset_car" to "车载",
+        "eq_preset_headphones" to "耳机",
+        "eq_preset_night" to "夜间模式",
+        "eq_preset_custom" to "自定义",
+        "track_actions_title" to "名称操作",
+        "action_copy" to "复制",
+        "action_copied" to "已复制",
+        "action_search_google" to "在 Google 中搜索",
+        "action_search_youtube" to "在 YouTube 中搜索",
+        "action_search_yt_music" to "在 YouTube Music 中搜索",
+        "action_open_error" to "未找到可打开链接的应用",
+        "legal_heading" to "法律信息",
+        "privacy_policy" to "隐私政策",
+        "terms_of_use" to "使用条款",
+        "legal_close" to "关闭",
+        "legal_consent_title" to "欢迎使用 WebRadioBot",
+        "legal_consent_body" to "在开始使用前，请阅读并接受我们的隐私政策和使用条款。",
+        "legal_consent_checkbox" to "我已阅读并接受隐私政策和使用条款",
+        "legal_consent_accept" to "同意并继续"
     )
 
     private val zhTw = mapOf(
@@ -608,41 +770,70 @@ object Loc {
         "eq_preset_electronic" to "電子",
         "eq_preset_jazz" to "爵士",
         "eq_preset_classical" to "古典",
-        "eq_preset_custom" to "自訂"
+        "eq_preset_deep_bass" to "深沉低音",
+        "eq_preset_treble" to "高音增強",
+        "eq_preset_hip_hop" to "嘻哈",
+        "eq_preset_dance" to "舞曲",
+        "eq_preset_lounge" to "沙發音樂",
+        "eq_preset_acoustic" to "原聲",
+        "eq_preset_metal" to "金屬",
+        "eq_preset_rnb" to "R&B",
+        "eq_preset_podcast" to "播客",
+        "eq_preset_car" to "車載",
+        "eq_preset_headphones" to "耳機",
+        "eq_preset_night" to "夜間模式",
+        "eq_preset_custom" to "自訂",
+        "track_actions_title" to "名稱操作",
+        "action_copy" to "複製",
+        "action_copied" to "已複製",
+        "action_search_google" to "在 Google 中搜尋",
+        "action_search_youtube" to "在 YouTube 中搜尋",
+        "action_search_yt_music" to "在 YouTube Music 中搜尋",
+        "action_open_error" to "找不到可開啟連結的應用程式",
+        "legal_heading" to "法律資訊",
+        "privacy_policy" to "隱私權政策",
+        "terms_of_use" to "使用條款",
+        "legal_close" to "關閉",
+        "legal_consent_title" to "歡迎使用 WebRadioBot",
+        "legal_consent_body" to "在開始使用前，請閱讀並接受我們的隱私權政策和使用條款。",
+        "legal_consent_checkbox" to "我已閱讀並接受隱私權政策和使用條款",
+        "legal_consent_accept" to "同意並繼續"
     )
 
-    fun get(key: String, setting: AppLanguageSetting): String {
-        val lang = when (setting) {
-            AppLanguageSetting.AUTO -> {
-                val locale = java.util.Locale.getDefault()
-                when (locale.language) {
-                    "ru" -> ru
-                    "uk" -> uk
-                    "ja" -> ja
-                    "ko" -> ko
-                    "zh" -> {
-                        val script = locale.script
-                        val country = locale.country
-                        if (script.equals("Hant", ignoreCase = true) ||
-                            country.equals("TW", ignoreCase = true) ||
-                            country.equals("HK", ignoreCase = true) ||
-                            country.equals("MO", ignoreCase = true)
-                        ) {
-                            zhTw
-                        } else {
-                            zhCn
-                        }
-                    }
-                    else -> en
+    fun resolve(setting: AppLanguageSetting): AppLanguageSetting {
+        if (setting != AppLanguageSetting.AUTO) return setting
+        val locale = java.util.Locale.getDefault()
+        return when (locale.language) {
+            "ru" -> AppLanguageSetting.RU
+            "uk" -> AppLanguageSetting.UK
+            "ja" -> AppLanguageSetting.JA
+            "ko" -> AppLanguageSetting.KO
+            "zh" -> {
+                val script = locale.script
+                val country = locale.country
+                if (script.equals("Hant", ignoreCase = true) ||
+                    country.equals("TW", ignoreCase = true) ||
+                    country.equals("HK", ignoreCase = true) ||
+                    country.equals("MO", ignoreCase = true)
+                ) {
+                    AppLanguageSetting.ZH_TW
+                } else {
+                    AppLanguageSetting.ZH_CN
                 }
             }
-            AppLanguageSetting.EN -> en
+            else -> AppLanguageSetting.EN
+        }
+    }
+
+    fun get(key: String, setting: AppLanguageSetting): String {
+        val lang = when (resolve(setting)) {
             AppLanguageSetting.RU -> ru
             AppLanguageSetting.UK -> uk
             AppLanguageSetting.JA -> ja
             AppLanguageSetting.KO -> ko
             AppLanguageSetting.ZH_CN -> zhCn
             AppLanguageSetting.ZH_TW -> zhTw
+            else -> en
         }
         return lang[key] ?: en[key] ?: key
     }

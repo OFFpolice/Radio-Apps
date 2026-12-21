@@ -1724,6 +1724,7 @@ fun SettingsTab(
     val themeSetting by viewModel.themeSetting.collectAsStateWithLifecycle()
     val languageSetting by viewModel.languageSetting.collectAsStateWithLifecycle()
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    var activeLegalDoc by remember { mutableStateOf<LegalDocumentType?>(null) }
 
     val languageOptions = remember {
         listOf(
@@ -1784,6 +1785,14 @@ fun SettingsTab(
             SettingsUpdateSection(
                 updateState = updateState,
                 onCheckForUpdates = { viewModel.checkForUpdates(isManual = true) }
+            )
+        }
+
+        // Legal documents (Privacy Policy & Terms of Use)
+        item(key = "settings_legal", contentType = "settings_item") {
+            SettingsLegalCard(
+                onOpenPrivacyPolicy = { activeLegalDoc = LegalDocumentType.PRIVACY_POLICY },
+                onOpenTermsOfUse = { activeLegalDoc = LegalDocumentType.TERMS_OF_USE }
             )
         }
 
@@ -1906,5 +1915,12 @@ fun SettingsTab(
                 )
             }
         }
+    }
+
+    activeLegalDoc?.let { docType ->
+        LegalDocumentSheet(
+            type = docType,
+            onDismiss = { activeLegalDoc = null }
+        )
     }
 }

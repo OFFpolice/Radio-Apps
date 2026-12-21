@@ -2,8 +2,11 @@ package com.offpolice.webradiobot.player
 
 import android.content.Context
 import android.content.Intent
+import android.media.MediaCodec
 import android.net.Uri
 import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -94,6 +97,14 @@ class RadioPlayerManager private constructor(private val context: Context) {
 
     // Flag to track explicit manual pause from user
     private var isManuallyPaused = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var codecRecoveryAttempts = 0
+    private var pendingRecoveryRunnable: Runnable? = null
+
+    private fun cancelPendingRecovery() {
+        pendingRecoveryRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingRecoveryRunnable = null
+    }
 
     fun initStationWithoutPlayback(url: String, name: String, favicon: String?) {
         if (_currentUrl.value == null) {
@@ -133,7 +144,8 @@ class RadioPlayerManager private constructor(private val context: Context) {
         val mediaSourceFactory = DefaultMediaSourceFactory(appContext)
             .setDataSourceFactory(httpDataSourceFactory)
 
-        // Custom MediaCodecSelector prioritizing OMX software decoders to avoid CCodec hardware query errors
+        // Prefer modern Codec2 (c2.android.*) software decoders over deprecated OMX.google.* codecs
+        // to avoid resource manager reclamation and CCodec instability on newer Android versions.
         val safeCodecSelector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
             val decoders = MediaCodecSelector.DEFAULT.getDecoderInfos(
                 mimeType,
@@ -141,9 +153,9 @@ class RadioPlayerManager private constructor(private val context: Context) {
                 requiresTunnelingDecoder
             )
             decoders.sortedWith(
-                compareByDescending<androidx.media3.exoplayer.mediacodec.MediaCodecInfo> { it.name.startsWith("OMX.google.") }
+                compareByDescending<androidx.media3.exoplayer.mediacodec.MediaCodecInfo> { it.name.startsWith("c2.android.") }
                     .thenByDescending { it.softwareOnly }
-                    .thenByDescending { it.name.startsWith("c2.android.") }
+                    .thenByDescending { it.name.startsWith("OMX.google.") }
             )
         }
 
@@ -198,21 +210,60 @@ class RadioPlayerManager private constructor(private val context: Context) {
                                 }
                             }
                             Player.STATE_READY -> {
+                                codecRecoveryAttempts = 0
                                 if (playWhenReady) {
                                     _playbackState.value = PlaybackState.PLAYING
                                 } else {
                                     _playbackState.value = PlaybackState.PAUSED
                                 }
                             }
-                            Player.STATE_ENDED,
-                            Player.STATE_IDLE -> {
+                            Player.STATE_ENDED -> {
                                 _playbackState.value = PlaybackState.IDLE
+                            }
+                            Player.STATE_IDLE -> {
+                                if (!isManuallyPaused) {
+                                    _playbackState.value = PlaybackState.IDLE
+                                }
                             }
                         }
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
-                        error.printStackTrace()
+                        val isCodecReclaimed = error.errorCode == PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED ||
+                            error.cause?.let { cause ->
+                                cause is MediaCodec.CodecException &&
+                                    (cause.message?.contains("resource manager", ignoreCase = true) == true ||
+                                        cause.isRecoverable)
+                            } == true ||
+                            error.message?.contains("resource manager", ignoreCase = true) == true
+
+                        val activeUrl = _currentUrl.value
+                        if (isCodecReclaimed && !isManuallyPaused && activeUrl != null && codecRecoveryAttempts < 1) {
+                            codecRecoveryAttempts++
+                            Log.w("RadioPlayerManager", "MediaCodec released by resource manager; recovering stream")
+                            _playbackState.value = PlaybackState.BUFFERING
+                            cancelPendingRecovery()
+                            val recovery = Runnable {
+                                pendingRecoveryRunnable = null
+                                if (!isManuallyPaused && _currentUrl.value == activeUrl) {
+                                    try {
+                                        exoPlayer?.apply {
+                                            stop()
+                                            prepare()
+                                            playWhenReady = true
+                                        }
+                                    } catch (e: Exception) {
+                                        Log.e("RadioPlayerManager", "Codec recovery failed", e)
+                                        _playbackState.value = PlaybackState.ERROR
+                                    }
+                                }
+                            }
+                            pendingRecoveryRunnable = recovery
+                            mainHandler.postDelayed(recovery, 350L)
+                            return
+                        }
+
+                        Log.e("RadioPlayerManager", "Playback error: ${error.errorCodeName}", error)
                         _playbackState.value = PlaybackState.ERROR
                     }
 
@@ -232,6 +283,7 @@ class RadioPlayerManager private constructor(private val context: Context) {
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         if (isPlaying) {
+                            codecRecoveryAttempts = 0
                             isManuallyPaused = false
                             _playbackState.value = PlaybackState.PLAYING
                         } else if (_playbackState.value == PlaybackState.PLAYING) {
@@ -342,6 +394,8 @@ class RadioPlayerManager private constructor(private val context: Context) {
         _currentTrackTitle.value = null
         _playbackState.value = PlaybackState.BUFFERING
         isManuallyPaused = false
+        codecRecoveryAttempts = 0
+        cancelPendingRecovery()
         audioAnalyzer.reset()
 
         try {
@@ -365,26 +419,31 @@ class RadioPlayerManager private constructor(private val context: Context) {
                 .build()
 
             player.apply {
+                stop()
                 setMediaItem(mediaItem)
                 playlistMetadata = metadata
                 prepare()
                 playWhenReady = true
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e("RadioPlayerManager", "Failed to start playback", e)
             _playbackState.value = PlaybackState.ERROR
         }
     }
 
     fun pause() {
         isManuallyPaused = true
+        cancelPendingRecovery()
         _playbackState.value = PlaybackState.PAUSED
         try {
             exoPlayer?.apply {
                 playWhenReady = false
+                // Release live stream MediaCodec & socket while paused so the OS resource manager
+                // does not forcibly reclaim an idle decoder.
+                stop()
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e("RadioPlayerManager", "Failed to pause playback", e)
         }
     }
 
@@ -425,10 +484,11 @@ class RadioPlayerManager private constructor(private val context: Context) {
     }
 
     fun release() {
+        cancelPendingRecovery()
         try {
             exoPlayer?.release()
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e("RadioPlayerManager", "Failed to release player", e)
         } finally {
             audioAnalyzer.reset()
             exoPlayer = null

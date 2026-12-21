@@ -251,10 +251,15 @@ fun MainAppContent(viewModel: RadioViewModel) {
             )
         }
 
+        val hasAcceptedLegal by viewModel.hasAcceptedLegal.collectAsStateWithLifecycle()
         val isUpdateDialogVisible by viewModel.isUpdateDialogVisible.collectAsStateWithLifecycle()
         val updateState by viewModel.updateState.collectAsStateWithLifecycle()
 
-        if (isUpdateDialogVisible) {
+        if (!hasAcceptedLegal) {
+            LegalConsentDialog(
+                onAccept = { viewModel.acceptLegalTerms() }
+            )
+        } else if (isUpdateDialogVisible) {
             AppUpdateDialog(
                 updateState = updateState,
                 onDismiss = { viewModel.dismissUpdateDialog() },

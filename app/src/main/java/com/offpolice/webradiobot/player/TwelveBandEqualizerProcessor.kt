@@ -61,6 +61,54 @@ enum class EqualizerPreset(
         "eq_preset_classical",
         floatArrayOf(4f, 3f, 2f, 1f, 0f, 0f, 0f, 1f, 2f, 3f, 4f, 5f)
     ),
+    DEEP_BASS(
+        "eq_preset_deep_bass",
+        floatArrayOf(10f, 8f, 5f, 2f, 0f, -1f, -1f, 0f, 1f, 2f, 2f, 1f)
+    ),
+    TREBLE_BOOST(
+        "eq_preset_treble",
+        floatArrayOf(-1f, -1f, 0f, 0f, 0f, 1f, 2f, 4f, 6f, 7f, 8f, 7f)
+    ),
+    HIP_HOP(
+        "eq_preset_hip_hop",
+        floatArrayOf(7f, 6f, 4f, 2f, -1f, -1f, 0f, 2f, 3f, 4f, 4f, 3f)
+    ),
+    DANCE(
+        "eq_preset_dance",
+        floatArrayOf(6f, 7f, 5f, 2f, -1f, 0f, 2f, 4f, 5f, 5f, 4f, 3f)
+    ),
+    LOUNGE(
+        "eq_preset_lounge",
+        floatArrayOf(3f, 2f, 1f, 0f, -1f, -1f, 0f, 1f, 2f, 3f, 2f, 1f)
+    ),
+    ACOUSTIC(
+        "eq_preset_acoustic",
+        floatArrayOf(2f, 2f, 2f, 1f, 2f, 3f, 2f, 3f, 3f, 2f, 1f, 0f)
+    ),
+    METAL(
+        "eq_preset_metal",
+        floatArrayOf(6f, 5f, 3f, 0f, -2f, -2f, 1f, 3f, 5f, 6f, 5f, 4f)
+    ),
+    RNB(
+        "eq_preset_rnb",
+        floatArrayOf(6f, 5f, 3f, 1f, -1f, 1f, 2f, 2f, 3f, 4f, 3f, 2f)
+    ),
+    PODCAST(
+        "eq_preset_podcast",
+        floatArrayOf(-6f, -5f, -3f, 0f, 3f, 5f, 5f, 4f, 2f, 0f, -2f, -4f)
+    ),
+    CAR(
+        "eq_preset_car",
+        floatArrayOf(5f, 4f, 2f, 0f, -2f, -1f, 1f, 2f, 4f, 5f, 4f, 3f)
+    ),
+    HEADPHONES(
+        "eq_preset_headphones",
+        floatArrayOf(3f, 3f, 2f, 0f, 0f, 1f, 2f, 3f, 3f, 4f, 3f, 2f)
+    ),
+    NIGHT(
+        "eq_preset_night",
+        floatArrayOf(-4f, -3f, -1f, 1f, 2f, 3f, 3f, 2f, 1f, 0f, -2f, -3f)
+    ),
     CUSTOM(
         "eq_preset_custom",
         floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)

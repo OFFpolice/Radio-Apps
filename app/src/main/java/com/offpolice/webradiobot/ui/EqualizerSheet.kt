@@ -52,10 +52,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -82,9 +79,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val EqSheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-private val EqCardShape = RoundedCornerShape(18.dp)
 private val EqPresetChipShape = RoundedCornerShape(50)
-private val ZeroDashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -188,21 +183,6 @@ fun EqualizerBottomSheet(
                     modifier = Modifier.testTag("eq_enabled_switch")
                 )
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Smooth live frequency-response curve preview
-            EqualizerResponseCurve(
-                gainsDb = state.bandGains,
-                enabled = state.enabled,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .height(74.dp)
-                    .clip(EqCardShape)
-                    .background(SearchBg.copy(alpha = 0.55f))
-                    .alpha(contentAlpha)
-            )
 
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -332,113 +312,6 @@ fun EqualizerBottomSheet(
                     color = TextMuted
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun EqualizerResponseCurve(
-    gainsDb: List<Float>,
-    enabled: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val mutedColor = TextMuted
-    val gridColor = mutedColor.copy(alpha = 0.25f)
-    val curvePath = remember { Path() }
-    val fillPath = remember { Path() }
-    val curveStroke = remember { Stroke(width = 4f, cap = StrokeCap.Round) }
-
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
-
-        val padX = 18.dp.toPx()
-        val padY = 12.dp.toPx()
-        val usableW = w - padX * 2f
-        val usableH = h - padY * 2f
-        val centerY = padY + usableH * 0.5f
-
-        // 0 dB center dashed reference line
-        drawLine(
-            color = gridColor,
-            start = Offset(padX, centerY),
-            end = Offset(w - padX, centerY),
-            strokeWidth = 1.5f,
-            pathEffect = ZeroDashEffect
-        )
-
-        val count = gainsDb.size.coerceAtLeast(2)
-        val stepX = usableW / (count - 1)
-
-        curvePath.reset()
-        fillPath.reset()
-        fillPath.moveTo(padX, centerY)
-
-        var prevX = padX
-        var prevY = centerY
-        for (i in 0 until count) {
-            val g = gainsDb[i].coerceIn(EQUALIZER_MIN_DB, EQUALIZER_MAX_DB)
-            val norm = g / EQUALIZER_MAX_DB // -1..1
-            val x = padX + i * stepX
-            val y = centerY - norm * (usableH * 0.46f)
-            if (i == 0) {
-                curvePath.moveTo(x, y)
-                fillPath.lineTo(x, y)
-            } else {
-                val cx = (prevX + x) * 0.5f
-                val cy = (prevY + y) * 0.5f
-                curvePath.quadraticTo(prevX, prevY, cx, cy)
-                fillPath.quadraticTo(prevX, prevY, cx, cy)
-            }
-            prevX = x
-            prevY = y
-        }
-        curvePath.lineTo(prevX, prevY)
-        fillPath.lineTo(prevX, prevY)
-        fillPath.lineTo(w - padX, centerY)
-        fillPath.close()
-
-        val activeColor = if (enabled) PrimaryPink else mutedColor
-        val activeLight = if (enabled) LightPink else mutedColor
-
-        drawPath(
-            path = fillPath,
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    activeColor.copy(alpha = 0.28f),
-                    activeLight.copy(alpha = 0.08f),
-                    Color.Transparent
-                ),
-                startY = padY,
-                endY = h - padY
-            )
-        )
-
-        drawPath(
-            path = curvePath,
-            brush = Brush.horizontalGradient(
-                colors = listOf(SecondaryPink, activeColor, activeLight, activeColor, SecondaryPink)
-            ),
-            style = curveStroke
-        )
-
-        // Glowing control dots on all 12 frequency nodes
-        for (i in 0 until count) {
-            val g = gainsDb[i].coerceIn(EQUALIZER_MIN_DB, EQUALIZER_MAX_DB)
-            val norm = g / EQUALIZER_MAX_DB
-            val x = padX + i * stepX
-            val y = centerY - norm * (usableH * 0.46f)
-            drawCircle(
-                color = activeColor.copy(alpha = if (abs(g) > 0.2f) 0.30f else 0.14f),
-                radius = 7f,
-                center = Offset(x, y)
-            )
-            drawCircle(
-                color = if (abs(g) > 0.2f && enabled) Color.White else activeLight,
-                radius = 3.2f,
-                center = Offset(x, y)
-            )
         }
     }
 }
