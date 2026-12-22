@@ -488,7 +488,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
         sections = listOf(
             LegalSection(
                 "1. Общие положения",
-                "WebRadioBot не требует регистрации, не собирает личные данные пользователей на собственных серверах, не содержит рекламы и не использует сторонние SDK аналитики или отслеживания."
+                "WebRadioBot не требует регистрации, не собирает личные данные пользователей на собственных серверах и не использует сторонние SDK аналитики или отслеживания."
             ),
             LegalSection(
                 "2. Локальное хранение данных",
@@ -496,7 +496,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             ),
             LegalSection(
                 "3. Сетевые подключения",
-                "Для загрузки списка станций приложение обращается к публичному каталогу Radio Browser (radio-browser.info). Воспроизведение аудио идёт напрямую с серверов выбранных радиостанций, которые могут видеть стандартные сетевые данные (например, IP-адрес и заголовок User-Agent). Проверка обновлений выполняется через GitHub Releases (OFFpolice/Radio-Apps)."
+                "Для загрузки списка станций приложение обращается к публичному каталогу Radio Browser (radio-browser.info). Воспроизведение аудио идёт напрямую с серверов выбранных радиостанций, которые могут видеть стандартные сетевые данные (например, IP-адрес и заголовок User-Agent)."
             ),
             LegalSection(
                 "4. Разрешения и обработка аудио",
@@ -508,7 +508,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             ),
             LegalSection(
                 "6. Изменения и связь",
-                "Политика может обновляться вместе с новыми версиями приложения. По вопросам конфиденциальности вы можете обратиться через репозиторий OFFpolice/Radio-Apps."
+                "Политика может обновляться вместе с новыми версиями приложения. По вопросам конфиденциальности вы можете обратиться к нам через Настройки / Полезные ссылки."
             )
         )
     )
@@ -518,7 +518,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
         sections = listOf(
             LegalSection(
                 "1. Загальні положення",
-                "WebRadioBot не вимагає реєстрації, не збирає особисті дані на власних серверах, не містить реклами та не використовує сторонні SDK аналітики чи відстеження."
+                "WebRadioBot не вимагає реєстрації, не збирає особисті дані на власних серверах та не використовує сторонні SDK аналітики чи відстеження."
             ),
             LegalSection(
                 "2. Локальне зберігання",
@@ -526,7 +526,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             ),
             LegalSection(
                 "3. Мережеві з'єднання",
-                "Каталог станцій завантажується через публічний сервіс Radio Browser (radio-browser.info). Аудіо відтворюється напряму з серверів обраних радіостанцій, які можуть отримувати стандартні технічні дані (IP-адресу, User-Agent). Перевірка оновлень виконується через GitHub Releases (OFFpolice/Radio-Apps)."
+                "Каталог станцій завантажується через публічний сервіс Radio Browser (radio-browser.info). Аудіо відтворюється напряму з серверів обраних радіостанцій, які можуть отримувати стандартні технічні дані (IP-адресу, User-Agent)."
             ),
             LegalSection(
                 "4. Дозволи та аудіо",
@@ -538,7 +538,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             ),
             LegalSection(
                 "6. Оновлення та контакти",
-                "Політика може оновлюватися разом із застосунком. З питань конфіденційності звертайтеся через репозиторій OFFpolice/Radio-Apps."
+                "Політика може оновлюватися разом із застосунком. З питань конфіденційності ви можете звернутися до нас через Налаштування / Корисні посилання."
             )
         )
     )
@@ -548,7 +548,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
         sections = listOf(
             LegalSection(
                 "1. 個人情報の収集について",
-                "WebRadioBotはアカウント登録を必要とせず、開発者のサーバーに個人データを収集しません。広告やトラッキングSDKも一切含まれていません。"
+                "WebRadioBotはアカウント登録を必要とせず、開発者のサーバーに個人データを収集しません。トラッキングSDKも一切含まれていません。"
             ),
             LegalSection(
                 "2. 端末内データ保存",
@@ -556,7 +556,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             ),
             LegalSection(
                 "3. ネットワーク通信",
-                "放送局一覧の取得に公開ディレクトリRadio Browser (radio-browser.info)を利用します。音声は各放送局のサーバーから直接配信されるため、放送局側がIPアドレスやUser-Agentを受け取る場合があります。更新確認にはGitHub Releases (OFFpolice/Radio-Apps)を使用します。"
+                "放送局一覧の取得に公開ディレクトリRadio Browser (radio-browser.info)を利用します。音声は各放送局のサーバーから直接配信されるため、放送局側がIPアドレスやUser-Agentを受け取る場合があります。"
             ),
             LegalSection(
                 "4. 権限と音声処理",
@@ -565,6 +565,10 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             LegalSection(
                 "5. 外部サービス",
                 "Google・YouTube・YouTube Musicでの曲名検索や外部リンクは、各サービスのプライバシーポリシーが適用されます。"
+            ),
+            LegalSection(
+                "6. 変更とお問い合わせ",
+                "本ポリシーはアプリの更新に伴い変更される場合があります。プライバシーに関するお問い合わせは「設定 / 便利なリンク」からご連絡いただけます。"
             )
         )
     )
@@ -574,7 +578,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
         sections = listOf(
             LegalSection(
                 "1. 개인정보 미수집",
-                "WebRadioBot은 회원가입이 필요 없으며 개발자 서버로 개인 데이터를 수집하지 않습니다. 광고 및 분석/추적 SDK를 포함하지 않습니다."
+                "WebRadioBot은 회원가입이 필요 없으며 개발자 서버로 개인 데이터를 수집하지 않습니다. 분석/추적 SDK를 포함하지 않습니다."
             ),
             LegalSection(
                 "2. 기기 내 저장",
@@ -582,7 +586,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             ),
             LegalSection(
                 "3. 네트워크 연결",
-                "방송국 목록은 공개 디렉터리 Radio Browser (radio-browser.info)에서 가져옵니다. 오디오는 각 방송국 서버에서 직접 스트리밍되며 해당 서버가 IP 주소와 User-Agent를 수신할 수 있습니다. 업데이트 확인은 GitHub Releases (OFFpolice/Radio-Apps)를 통해 이루어집니다."
+                "방송국 목록은 공개 디렉터리 Radio Browser (radio-browser.info)에서 가져옵니다. 오디오는 각 방송국 서버에서 직접 스트리밍되며 해당 서버가 IP 주소와 User-Agent를 수신할 수 있습니다."
             ),
             LegalSection(
                 "4. 권한 및 오디오 처리",
@@ -591,6 +595,10 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             LegalSection(
                 "5. 외부 링크",
                 "Google, YouTube, YouTube Music 검색 및 외부 링크 이용 시 각 서비스의 개인정보 처리방침이 적용됩니다."
+            ),
+            LegalSection(
+                "6. 변경 및 문의",
+                "본 방침은 앱 업데이트에 따라 변경될 수 있습니다. 개인정보 관련 문의는 '설정 / 유용한 링크'를 통해 연락해 주실 수 있습니다."
             )
         )
     )
@@ -600,7 +608,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
         sections = listOf(
             LegalSection(
                 "1. 数据收集",
-                "WebRadioBot 无需注册账号，不会在开发者服务器上收集您的个人数据，不含广告，也不使用第三方统计或追踪 SDK。"
+                "WebRadioBot 无需注册账号，不会在开发者服务器上收集您的个人数据，也不使用第三方统计或追踪 SDK。"
             ),
             LegalSection(
                 "2. 本地存储",
@@ -608,7 +616,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             ),
             LegalSection(
                 "3. 网络连接",
-                "电台目录通过公开服务 Radio Browser (radio-browser.info) 获取。音频流直接来自各电台服务器，对方服务器可能会收到标准的 IP 地址与 User-Agent。更新检查通过 GitHub Releases (OFFpolice/Radio-Apps) 完成。"
+                "电台目录通过公开服务 Radio Browser (radio-browser.info) 获取。音频流直接来自各电台服务器，对方服务器可能会收到标准的 IP 地址与 User-Agent。"
             ),
             LegalSection(
                 "4. 权限与音频处理",
@@ -617,6 +625,10 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             LegalSection(
                 "5. 外部服务",
                 "点击在 Google、YouTube 或 YouTube Music 中搜索或打开外部链接时，将跳转至对应第三方服务并适用其隐私政策。"
+            ),
+            LegalSection(
+                "6. 变更与联系",
+                "本政策可能会随应用版本更新而调整。如有隐私相关问题，您可以通过“设置 / 实用链接”联系我们。"
             )
         )
     )
@@ -626,7 +638,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
         sections = listOf(
             LegalSection(
                 "1. 資料收集",
-                "WebRadioBot 無需註冊帳號，不會在開發者伺服器上收集您的個人資料，不含廣告，亦不使用第三方分析或追蹤 SDK。"
+                "WebRadioBot 無需註冊帳號，不會在開發者伺服器上收集您的個人資料，亦不使用第三方分析或追蹤 SDK。"
             ),
             LegalSection(
                 "2. 本機儲存",
@@ -634,7 +646,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             ),
             LegalSection(
                 "3. 網路連線",
-                "電台目錄透過公開服務 Radio Browser (radio-browser.info) 取得。音訊串流直接來自各電台伺服器，對方伺服器可能會收到標準的 IP 位址與 User-Agent。更新檢查透過 GitHub Releases (OFFpolice/Radio-Apps) 完成。"
+                "電台目錄透過公開服務 Radio Browser (radio-browser.info) 取得。音訊串流直接來自各電台伺服器，對方伺服器可能會收到標準的 IP 位址與 User-Agent。"
             ),
             LegalSection(
                 "4. 權限與音訊處理",
@@ -643,6 +655,10 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             LegalSection(
                 "5. 外部服務",
                 "點擊在 Google、YouTube 或 YouTube Music 中搜尋或開啟外部連結時，將前往對應第三方服務並適用其隱私權政策。"
+            ),
+            LegalSection(
+                "6. 變更與聯絡",
+                "本政策可能會隨應用程式版本更新而調整。如有隱私相關問題，您可以透過「設定 / 實用連結」聯絡我們。"
             )
         )
     )
@@ -652,7 +668,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
         sections = listOf(
             LegalSection(
                 "1. Overview",
-                "WebRadioBot does not require an account, does not collect personal information on developer servers, contains no ads, and uses no third-party analytics or tracking SDKs."
+                "WebRadioBot does not require an account, does not collect personal information on developer servers, and uses no third-party analytics or tracking SDKs."
             ),
             LegalSection(
                 "2. Local Storage",
@@ -660,7 +676,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             ),
             LegalSection(
                 "3. Network Connections",
-                "Station listings are fetched from the public Radio Browser directory (radio-browser.info). Audio streams connect directly to third-party radio servers, which may receive standard connection details such as IP address and User-Agent. Update checks connect to GitHub Releases (OFFpolice/Radio-Apps)."
+                "Station listings are fetched from the public Radio Browser directory (radio-browser.info). Audio streams connect directly to third-party radio servers, which may receive standard connection details such as IP address and User-Agent."
             ),
             LegalSection(
                 "4. Permissions & Audio Processing",
@@ -672,7 +688,7 @@ private fun privacyPolicyFor(lang: AppLanguageSetting): LegalDocumentContent = w
             ),
             LegalSection(
                 "6. Updates & Contact",
-                "This policy may be updated with new releases. For privacy inquiries, please reach out via the OFFpolice/Radio-Apps repository."
+                "This policy may be updated with new releases. For privacy inquiries, you can contact us via Settings / Useful Links."
             )
         )
     )

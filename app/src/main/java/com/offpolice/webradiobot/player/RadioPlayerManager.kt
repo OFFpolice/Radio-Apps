@@ -311,28 +311,22 @@ class RadioPlayerManager private constructor(private val context: Context) {
         return player
     }
 
-    private fun parseAndSetTrackInfo(rawTitle: String) {
-        val trimmed = rawTitle.trim()
-        if (trimmed.isEmpty()) return
+    private fun parseAndSetTrackInfo(rawTitle: String, explicitArtist: String? = null) {
         val stationName = _currentName.value
-        if (!stationName.isNullOrBlank() && trimmed.equals(stationName, ignoreCase = true)) {
+        val cleaned = TrackMetadataCleaner.clean(
+            rawTitle = rawTitle,
+            explicitArtist = explicitArtist,
+            stationName = stationName
+        ) ?: return
+
+        if (_currentArtist.value == cleaned.artist && _currentTrackTitle.value == cleaned.title) {
             return
         }
 
-        var artist: String? = null
-        var trackTitle: String = trimmed
-        val separator = listOf(" - ", " – ", " — ", " -", "- ").find { trimmed.contains(it) }
-        if (separator != null) {
-            val parts = trimmed.split(separator, limit = 2)
-            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
-                artist = parts[0].trim()
-                trackTitle = parts[1].trim()
-            }
-        }
-        _currentArtist.value = artist
-        _currentTrackTitle.value = trackTitle
+        _currentArtist.value = cleaned.artist
+        _currentTrackTitle.value = cleaned.title
 
-        updateSessionMetadata(artist, trackTitle)
+        updateSessionMetadata(cleaned.artist, cleaned.title)
     }
 
     private fun updateMetadataFromExo(mediaMetadata: MediaMetadata) {
@@ -340,12 +334,18 @@ class RadioPlayerManager private constructor(private val context: Context) {
             ?: mediaMetadata.displayTitle?.toString()
         val artist = mediaMetadata.artist?.toString()
             ?: mediaMetadata.albumArtist?.toString()
+        val validArtist = artist?.takeIf { it.isNotBlank() && it != "Web Radio" }
 
-        if (!artist.isNullOrBlank() && artist != "Web Radio") {
-            _currentArtist.value = artist.trim()
-        }
         if (!title.isNullOrBlank()) {
-            parseAndSetTrackInfo(title)
+            parseAndSetTrackInfo(title, validArtist)
+        } else if (validArtist != null) {
+            val cleaned = TrackMetadataCleaner.clean(
+                rawTitle = validArtist,
+                stationName = _currentName.value
+            )
+            if (cleaned != null && _currentArtist.value != cleaned.title) {
+                _currentArtist.value = cleaned.artist ?: cleaned.title
+            }
         }
     }
 
