@@ -1,6 +1,12 @@
 package com.offpolice.webradiobot.desktop
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -96,6 +102,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -1035,40 +1042,52 @@ private fun FavoritesScreen(
     onPlay: (SharedStation) -> Unit,
     onToggleFavorite: (SharedStation) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 18.dp)) {
-        Text(
-            SharedLoc.get(lang, "tab_favorites"),
-            fontSize = 22.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = TextPrimary
-        )
-        Spacer(Modifier.height(14.dp))
-        if (favorites.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Outlined.FavoriteBorder,
-                        contentDescription = null,
-                        tint = TextMuted,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(SharedLoc.get(lang, "empty_favorites"), color = TextMuted, fontSize = 14.sp)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 680.dp)
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            Text(
+                SharedLoc.get(lang, "tab_favorites"),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = TextPrimary
+            )
+            Spacer(Modifier.height(14.dp))
+            if (favorites.isEmpty()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            Icons.Outlined.FavoriteBorder,
+                            contentDescription = null,
+                            tint = TextMuted,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(SharedLoc.get(lang, "empty_favorites"), color = TextMuted, fontSize = 14.sp)
+                    }
                 }
-            }
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(favorites, key = { it.stableKey }) { station ->
-                    StationRowCard(
-                        station = station,
-                        isActive = station.stableKey == currentStationKey,
-                        isPlaying = station.stableKey == currentStationKey &&
-                            playbackState == SharedPlaybackState.PLAYING,
-                        isFavorite = true,
-                        lang = lang,
-                        onClick = { onPlay(station) },
-                        onToggleFavorite = { onToggleFavorite(station) }
-                    )
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(favorites, key = { it.stableKey }) { station ->
+                        StationRowCard(
+                            station = station,
+                            isActive = station.stableKey == currentStationKey,
+                            isPlaying = station.stableKey == currentStationKey &&
+                                playbackState == SharedPlaybackState.PLAYING,
+                            isFavorite = true,
+                            lang = lang,
+                            onClick = { onPlay(station) },
+                            onToggleFavorite = { onToggleFavorite(station) }
+                        )
+                    }
                 }
             }
         }
@@ -1113,15 +1132,8 @@ private fun StationRowCard(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (isPlaying) {
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(PrimaryPink)
-                            .padding(horizontal = 6.dp, vertical = 1.dp)
-                    ) {
-                        Text(SharedLoc.get(lang, "live_radio"), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    }
+                    Spacer(Modifier.width(6.dp))
+                    DesktopCompactEqualizerAnimation()
                 }
             }
             Spacer(Modifier.height(3.dp))
@@ -1143,6 +1155,46 @@ private fun StationRowCard(
                 contentDescription = SharedLoc.get(lang, if (isFavorite) "remove_favorite" else "add_favorite"),
                 tint = if (isFavorite) PrimaryPink else TextMuted,
                 modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+private val DesktopCompactEqAnimTimes = floatArrayOf(0.3f, 0.6f, 0.4f, 0.5f)
+
+@Composable
+private fun DesktopCompactEqualizerAnimation(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.height(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        val infiniteTransition = rememberInfiniteTransition(label = "desktop_compact_eq")
+
+        for (i in 0 until 4) {
+            val ratio by infiniteTransition.animateFloat(
+                initialValue = 0.2f,
+                targetValue = 1.0f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(
+                        durationMillis = (500 * DesktopCompactEqAnimTimes[i % DesktopCompactEqAnimTimes.size]).toInt(),
+                        easing = FastOutSlowInEasing
+                    ),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "desktop_comp_eq_bar_$i"
+            )
+
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        scaleY = ratio
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                    }
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(PrimaryPink)
             )
         }
     }
