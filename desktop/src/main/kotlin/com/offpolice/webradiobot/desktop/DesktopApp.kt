@@ -14,7 +14,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +45,7 @@ import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FilterNone
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -165,6 +165,7 @@ fun DesktopApp(
 
     var showFullPlayer by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
     var trackActionsQuery by remember { mutableStateOf<String?>(null) }
     var legalDocToShow by remember { mutableStateOf<SharedLegalDocType?>(null) }
 
@@ -299,7 +300,6 @@ fun DesktopApp(
                         DesktopSidebar(
                             appIcon = appIcon,
                             activeTab = activeTab,
-                            favoritesCount = favorites.size,
                             lang = languageSetting,
                             onSelectTab = {
                                 activeTab = it
@@ -369,10 +369,7 @@ fun DesktopApp(
                                         themeSetting = it
                                         persist()
                                     },
-                                    onLanguageChange = {
-                                        languageSetting = it
-                                        persist()
-                                    },
+                                    onOpenLanguageDialog = { showLanguageDialog = true },
                                     onCheckUpdates = {
                                         scope.launch {
                                             updateManager.checkForUpdates(isManualCheck = true)
@@ -498,6 +495,17 @@ fun DesktopApp(
                     query = q,
                     lang = languageSetting,
                     onDismiss = { trackActionsQuery = null }
+                )
+            }
+
+            if (showLanguageDialog) {
+                DesktopLanguageDialog(
+                    selected = languageSetting,
+                    onSelect = {
+                        languageSetting = it
+                        persist()
+                    },
+                    onDismiss = { showLanguageDialog = false }
                 )
             }
 
@@ -737,7 +745,6 @@ fun MobileAppIcon(
 private fun DesktopSidebar(
     appIcon: ImageBitmap?,
     activeTab: DesktopTab,
-    favoritesCount: Int,
     lang: SharedLanguageSetting,
     onSelectTab: (DesktopTab) -> Unit
 ) {
@@ -772,7 +779,6 @@ private fun DesktopSidebar(
         SidebarItem(
             icon = if (activeTab == DesktopTab.FAVORITES) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
             label = SharedLoc.get(lang, "tab_favorites"),
-            badge = if (favoritesCount > 0) "$favoritesCount" else null,
             selected = activeTab == DesktopTab.FAVORITES,
             onClick = { onSelectTab(DesktopTab.FAVORITES) }
         )
@@ -798,7 +804,6 @@ private fun SidebarItem(
     icon: ImageVector,
     label: String,
     selected: Boolean,
-    badge: String? = null,
     onClick: () -> Unit
 ) {
     Row(
@@ -824,16 +829,6 @@ private fun SidebarItem(
             color = if (selected) PrimaryPink else TextPrimary,
             modifier = Modifier.weight(1f)
         )
-        if (badge != null) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(PrimaryPink.copy(alpha = 0.2f))
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-            ) {
-                Text(badge, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PrimaryPink)
-            }
-        }
     }
 }
 
@@ -1175,7 +1170,7 @@ private fun SettingsScreen(
     languageSetting: SharedLanguageSetting,
     updateState: DesktopUpdateState,
     onThemeChange: (SharedThemeSetting) -> Unit,
-    onLanguageChange: (SharedLanguageSetting) -> Unit,
+    onOpenLanguageDialog: () -> Unit,
     onCheckUpdates: () -> Unit,
     onOpenLegal: (SharedLegalDocType) -> Unit
 ) {
@@ -1211,29 +1206,56 @@ private fun SettingsScreen(
                 }
             }
 
-            // Language card
-            SettingsCard(title = SharedLoc.get(languageSetting, "setting_language")) {
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+            // Language selector row (matching Android, opens dialog with all languages)
+            val currentLangOption = remember(languageSetting) {
+                desktopLanguageOptions.find { it.setting == languageSetting } ?: desktopLanguageOptions.first()
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(CardBg)
+                    .border(1.dp, TextPrimary.copy(alpha = 0.06f), RoundedCornerShape(16.dp))
+                    .clickable(onClick = onOpenLanguageDialog)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(PrimaryPink.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    listOf(
-                        SharedLanguageSetting.AUTO to "language_auto",
-                        SharedLanguageSetting.RU to "language_ru",
-                        SharedLanguageSetting.EN to "language_en",
-                        SharedLanguageSetting.UK to "language_uk",
-                        SharedLanguageSetting.JA to "language_ja",
-                        SharedLanguageSetting.KO to "language_ko",
-                        SharedLanguageSetting.ZH_CN to "language_zh_cn",
-                        SharedLanguageSetting.ZH_TW to "language_zh_tw"
-                    ).forEach { (l, key) ->
-                        ChoiceChip(
-                            label = SharedLoc.get(languageSetting, key),
-                            selected = languageSetting == l,
-                            onClick = { onLanguageChange(l) }
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Language,
+                        contentDescription = null,
+                        tint = PrimaryPink,
+                        modifier = Modifier.size(19.dp)
+                    )
                 }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = SharedLoc.get(languageSetting, "setting_language").uppercase(),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PrimaryPink,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = SharedLoc.get(languageSetting, currentLangOption.labelKey),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextSecondary
+                )
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = SharedLoc.get(languageSetting, "setting_language"),
+                    tint = TextMuted,
+                    modifier = Modifier.size(20.dp)
+                )
             }
 
             // Useful Links card

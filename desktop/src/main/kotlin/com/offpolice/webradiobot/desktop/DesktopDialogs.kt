@@ -3,6 +3,9 @@ package com.offpolice.webradiobot.desktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -35,6 +39,8 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -389,5 +395,168 @@ private fun LegalLinkRow(icon: ImageVector, title: String, onClick: () -> Unit) 
         Spacer(Modifier.width(10.dp))
         Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary, modifier = Modifier.weight(1f))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = TextMuted)
+    }
+}
+
+data class DesktopLanguageOption(
+    val setting: SharedLanguageSetting,
+    val labelKey: String,
+    val nativeSubtitle: String? = null,
+    val hintKey: String? = null
+)
+
+val desktopLanguageOptions: List<DesktopLanguageOption> = listOf(
+    DesktopLanguageOption(SharedLanguageSetting.AUTO, "language_auto", hintKey = "language_default_hint"),
+    DesktopLanguageOption(SharedLanguageSetting.EN, "language_en", nativeSubtitle = "English"),
+    DesktopLanguageOption(SharedLanguageSetting.RU, "language_ru", nativeSubtitle = "Русский"),
+    DesktopLanguageOption(SharedLanguageSetting.UK, "language_uk", nativeSubtitle = "Українська"),
+    DesktopLanguageOption(SharedLanguageSetting.JA, "language_ja", nativeSubtitle = "日本語"),
+    DesktopLanguageOption(SharedLanguageSetting.KO, "language_ko", nativeSubtitle = "한국어"),
+    DesktopLanguageOption(SharedLanguageSetting.ZH_CN, "language_zh_cn", nativeSubtitle = "简体中文"),
+    DesktopLanguageOption(SharedLanguageSetting.ZH_TW, "language_zh_tw", nativeSubtitle = "繁體中文")
+)
+
+@Composable
+fun DesktopLanguageDialog(
+    selected: SharedLanguageSetting,
+    onSelect: (SharedLanguageSetting) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            modifier = Modifier
+                .width(440.dp)
+                .heightIn(max = 580.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(CardBg)
+                .border(1.dp, TextPrimary.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
+                .padding(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(PrimaryPink.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Language,
+                        contentDescription = null,
+                        tint = PrimaryPink,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = SharedLoc.get(selected, "setting_language"),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = SharedLoc.get(selected, "legal_close"),
+                        tint = TextSecondary
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = DividerColor)
+            Spacer(Modifier.height(10.dp))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                desktopLanguageOptions.forEach { option ->
+                    val isSelected = option.setting == selected
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isHovered by interactionSource.collectIsHoveredAsState()
+                    val rowBg = when {
+                        isSelected -> PrimaryPink.copy(alpha = 0.13f)
+                        isHovered -> TextPrimary.copy(alpha = 0.06f)
+                        else -> Color.Transparent
+                    }
+                    val subtitle = option.hintKey?.let { SharedLoc.get(selected, it) }
+                        ?: option.nativeSubtitle?.takeIf { !it.equals(SharedLoc.get(selected, option.labelKey), ignoreCase = true) }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(rowBg)
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) PrimaryPink.copy(alpha = 0.35f) else Color.Transparent,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .hoverable(interactionSource)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) {
+                                onSelect(option.setting)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = { onSelect(option.setting) },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = PrimaryPink,
+                                unselectedColor = TextSecondary
+                            )
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = SharedLoc.get(selected, option.labelKey),
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) PrimaryPink else TextPrimary
+                            )
+                            if (!subtitle.isNullOrBlank()) {
+                                Text(
+                                    text = subtitle,
+                                    fontSize = 11.sp,
+                                    color = TextMuted
+                                )
+                            }
+                        }
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = PrimaryPink,
+                                modifier = Modifier.padding(end = 6.dp).size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = SecondaryPink, contentColor = Color.White),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().height(42.dp)
+            ) {
+                Text(SharedLoc.get(selected, "legal_close"), fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
 }
