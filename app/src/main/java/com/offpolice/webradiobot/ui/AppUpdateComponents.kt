@@ -1,11 +1,9 @@
 package com.offpolice.webradiobot.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +26,7 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,40 +45,48 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.offpolice.webradiobot.shared.UpdateDownloadPhase
+import com.offpolice.webradiobot.shared.UpdateKind
+import com.offpolice.webradiobot.shared.UpdateUtils
 import com.offpolice.webradiobot.ui.theme.ActiveCardBg
 import com.offpolice.webradiobot.ui.theme.CardBg
 import com.offpolice.webradiobot.ui.theme.PrimaryPink
-import com.offpolice.webradiobot.ui.theme.SecondaryPink
+import com.offpolice.webradiobot.ui.theme.SearchBg
 import com.offpolice.webradiobot.ui.theme.TextMuted
 import com.offpolice.webradiobot.ui.theme.TextPrimary
 import com.offpolice.webradiobot.ui.theme.TextSecondary
 import com.offpolice.webradiobot.updater.UpdateState
-import java.util.Locale
 
 private val DialogShape = RoundedCornerShape(24.dp)
 private val ChipShape = RoundedCornerShape(12.dp)
 
-private val FullChangelogLineRegex = Regex("(?im)^\\s*\\*{0,2}Full Changelog\\*{0,2}:.*$")
-private val MarkdownLinkRegex = Regex("\\[([^\\]]+)]\\(https?://[^)]+\\)")
-private val BareUrlRegex = Regex("https?://\\S+|www\\.\\S+", RegexOption.IGNORE_CASE)
-private val ExtraBlankLinesRegex = Regex("\\n{3,}")
-
-private fun stripLinksFromText(raw: String): String {
-    if (raw.isBlank()) return ""
-    return raw
-        .replace(FullChangelogLineRegex, "")
-        .replace(MarkdownLinkRegex, "$1")
-        .replace(BareUrlRegex, "")
-        .replace(Regex(" {2,}"), " ")
-        .lines()
-        .joinToString("\n") { it.trimEnd() }
-        .replace(ExtraBlankLinesRegex, "\n\n")
-        .trim()
+@Composable
+private fun UpdateKindBadge(kind: UpdateKind) {
+    val (bgColor, textColor) = when (kind) {
+        UpdateKind.MAJOR -> Color(0x33E91E63) to PrimaryPink
+        UpdateKind.MINOR -> Color(0x26F06292) to Color(0xFFF48FB1)
+        UpdateKind.PATCH -> Color(0x2629B6F6) to Color(0xFF4FC3F7)
+        UpdateKind.MICRO_PATCH -> Color(0x26FFA726) to Color(0xFFFFB74D)
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bgColor)
+            .border(1.dp, textColor.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 3.dp)
+    ) {
+        Text(
+            text = stringLoc(UpdateUtils.kindLabelKey(kind)),
+            color = textColor,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.8.sp
+        )
+    }
 }
 
 @Composable
@@ -87,7 +95,8 @@ fun AppUpdateDialog(
     onDismiss: () -> Unit,
     onStartDownload: () -> Unit,
     onCancelDownload: () -> Unit,
-    onInstall: () -> Unit
+    onInstall: () -> Unit,
+    onRetry: (() -> Unit)? = null
 ) {
     when (updateState) {
         is UpdateState.UpdateAvailable -> {
@@ -101,7 +110,7 @@ fun AppUpdateDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
-                        .border(1.dp, Color(0x33FFFFFF), DialogShape)
+                        .border(1.dp, TextPrimary.copy(alpha = 0.12f), DialogShape)
                 ) {
                     Column(
                         modifier = Modifier
@@ -124,7 +133,9 @@ fun AppUpdateDialog(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
+                        UpdateKindBadge(updateState.updateKind)
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
                             text = stringLoc("new_version_available"),
@@ -136,12 +147,12 @@ fun AppUpdateDialog(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // Version badge: v1.0.0 -> v1.0.1
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                             modifier = Modifier
-                                .background(CardBg, ChipShape)
+                                .clip(ChipShape)
+                                .background(SearchBg.copy(alpha = 0.65f))
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Text(
@@ -168,46 +179,56 @@ fun AppUpdateDialog(
 
                         if (updateState.apkAsset != null && updateState.apkAsset.size > 0L) {
                             Spacer(modifier = Modifier.height(6.dp))
-                            val sizeMb = String.format(Locale.US, "%.1f MB", updateState.apkAsset.size / (1024.0 * 1024.0))
-                            Text(
-                                text = "${stringLoc("update_size")}: $sizeMb",
-                                color = TextMuted,
-                                fontSize = 12.sp
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "${stringLoc("update_size")}: ${UpdateUtils.formatBytes(updateState.apkAsset.size)}",
+                                    color = TextMuted,
+                                    fontSize = 12.sp
+                                )
+                                if (!updateState.expectedSha256.isNullOrBlank()) {
+                                    Icon(
+                                        imageVector = Icons.Default.VerifiedUser,
+                                        contentDescription = stringLoc("update_verified_sha"),
+                                        tint = Color(0xFF4CAF50),
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                            }
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
-                        // Changelog block (with URLs and Full Changelog links stripped)
-                        val changelog = stripLinksFromText(updateState.release.body.orEmpty())
+                        val changelog = UpdateUtils.stripLinksFromText(updateState.release.body.orEmpty())
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(CardBg, RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(SearchBg.copy(alpha = 0.55f))
                                 .padding(12.dp)
                         ) {
                             Text(
                                 text = stringLoc("changelog_title"),
-                                color = TextPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
+                                color = PrimaryPink,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(4.dp))
-                            val scrollState = rememberScrollState()
                             Text(
-                                text = if (changelog.isNotEmpty()) changelog else stringLoc("no_changelog"),
+                                text = changelog.ifEmpty { stringLoc("no_changelog") },
                                 color = TextSecondary,
                                 fontSize = 12.sp,
-                                lineHeight = 16.sp,
+                                lineHeight = 17.sp,
                                 modifier = Modifier
-                                    .heightIn(max = 120.dp)
-                                    .verticalScroll(scrollState)
+                                    .heightIn(max = 140.dp)
+                                    .verticalScroll(rememberScrollState())
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(20.dp))
+                        Spacer(modifier = Modifier.height(18.dp))
 
-                        // Action buttons
                         if (updateState.apkAsset != null) {
                             Button(
                                 onClick = onStartDownload,
@@ -245,13 +266,13 @@ fun AppUpdateDialog(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         TextButton(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(40.dp)
+                                .height(48.dp)
                         ) {
                             Text(
                                 text = stringLoc("update_later"),
@@ -265,8 +286,20 @@ fun AppUpdateDialog(
         }
 
         is UpdateState.Downloading -> {
+            val animatedProgress by animateFloatAsState(
+                targetValue = updateState.percentage.coerceIn(0f, 1f),
+                animationSpec = tween(durationMillis = 180),
+                label = "update_progress"
+            )
+            val phaseLabel = when (updateState.phase) {
+                UpdateDownloadPhase.CONNECTING -> stringLoc("update_phase_connecting")
+                UpdateDownloadPhase.DOWNLOADING -> stringLoc("update_phase_downloading")
+                UpdateDownloadPhase.VERIFYING -> stringLoc("update_phase_verifying")
+                UpdateDownloadPhase.READY -> stringLoc("update_phase_ready")
+            }
+
             Dialog(
-                onDismissRequest = {}, // Disallow clicking outside while downloading
+                onDismissRequest = {},
                 properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
             ) {
                 Surface(
@@ -275,7 +308,7 @@ fun AppUpdateDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
-                        .border(1.dp, Color(0x33FFFFFF), DialogShape)
+                        .border(1.dp, TextPrimary.copy(alpha = 0.12f), DialogShape)
                 ) {
                     Column(
                         modifier = Modifier
@@ -289,36 +322,57 @@ fun AppUpdateDialog(
                             modifier = Modifier.size(44.dp)
                         )
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
+                        UpdateKindBadge(updateState.updateKind)
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = stringLoc("downloading_update"),
+                            text = phaseLabel,
                             color = TextPrimary,
-                            fontSize = 18.sp,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         )
 
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "v${updateState.version.trim().trimStart('v', 'V')}",
+                            color = PrimaryPink,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Progress bar
-                        LinearProgressIndicator(
-                            progress = { updateState.percentage },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = PrimaryPink,
-                            trackColor = CardBg
-                        )
+                        if (updateState.phase == UpdateDownloadPhase.CONNECTING || updateState.phase == UpdateDownloadPhase.VERIFYING) {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = PrimaryPink,
+                                trackColor = SearchBg
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                progress = { animatedProgress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = PrimaryPink,
+                                trackColor = SearchBg
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val percentText = "${(updateState.percentage * 100).toInt()}%"
+                            val percentText = "${(animatedProgress * 100f).toInt().coerceIn(0, 100)}%"
                             Text(
                                 text = percentText,
                                 color = PrimaryPink,
@@ -326,13 +380,22 @@ fun AppUpdateDialog(
                                 fontSize = 14.sp
                             )
 
-                            if (updateState.totalBytes > 0) {
-                                val dlMb = updateState.downloadedBytes / (1024.0 * 1024.0)
-                                val totMb = updateState.totalBytes / (1024.0 * 1024.0)
+                            val metaParts = buildList {
+                                if (updateState.totalBytes > 0L) {
+                                    add("${UpdateUtils.formatBytes(updateState.downloadedBytes)} / ${UpdateUtils.formatBytes(updateState.totalBytes)}")
+                                } else if (updateState.downloadedBytes > 0L) {
+                                    add(UpdateUtils.formatBytes(updateState.downloadedBytes))
+                                }
+                                val speed = UpdateUtils.formatSpeed(updateState.speedBytesPerSec)
+                                if (speed.isNotEmpty()) add(speed)
+                                val eta = UpdateUtils.formatEta(updateState.etaSeconds)
+                                if (eta.isNotEmpty()) add(eta)
+                            }
+                            if (metaParts.isNotEmpty()) {
                                 Text(
-                                    text = String.format(Locale.US, "%.1f / %.1f MB", dlMb, totMb),
+                                    text = metaParts.joinToString(" • "),
                                     color = TextMuted,
-                                    fontSize = 12.sp
+                                    fontSize = 11.sp
                                 )
                             }
                         }
@@ -344,7 +407,7 @@ fun AppUpdateDialog(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(44.dp)
+                                .height(48.dp)
                         ) {
                             Text(
                                 text = stringLoc("btn_cancel"),
@@ -368,7 +431,7 @@ fun AppUpdateDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
-                        .border(1.dp, Color(0x33FFFFFF), DialogShape)
+                        .border(1.dp, TextPrimary.copy(alpha = 0.12f), DialogShape)
                 ) {
                     Column(
                         modifier = Modifier
@@ -380,18 +443,20 @@ fun AppUpdateDialog(
                             modifier = Modifier
                                 .size(56.dp)
                                 .clip(CircleShape)
-                                .background(ActiveCardBg),
+                                .background(Color(0x224CAF50)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = PrimaryPink,
+                                tint = Color(0xFF4CAF50),
                                 modifier = Modifier.size(32.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
+                        UpdateKindBadge(updateState.updateKind)
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
                             text = stringLoc("update_downloaded"),
@@ -401,7 +466,7 @@ fun AppUpdateDialog(
                             textAlign = TextAlign.Center
                         )
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
                             text = "v${updateState.version.trim().trimStart('v', 'V')}",
@@ -409,6 +474,29 @@ fun AppUpdateDialog(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0x1E4CAF50))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.VerifiedUser,
+                                contentDescription = null,
+                                tint = Color(0xFF4CAF50),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = stringLoc(if (updateState.sha256Verified) "update_verified_sha" else "update_verified_package"),
+                                color = Color(0xFF66BB6A),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(20.dp))
 
@@ -431,13 +519,13 @@ fun AppUpdateDialog(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         TextButton(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(40.dp)
+                                .height(48.dp)
                         ) {
                             Text(
                                 text = stringLoc("btn_cancel"),
@@ -459,7 +547,7 @@ fun AppUpdateDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp)
-                            .border(1.dp, Color(0x33FFFFFF), DialogShape)
+                            .border(1.dp, TextPrimary.copy(alpha = 0.12f), DialogShape)
                     ) {
                         Column(
                             modifier = Modifier
@@ -490,9 +578,9 @@ fun AppUpdateDialog(
                             Spacer(modifier = Modifier.height(16.dp))
                             Button(
                                 onClick = onDismiss,
-                                colors = ButtonDefaults.buttonColors(containerColor = CardBg),
+                                colors = ButtonDefaults.buttonColors(containerColor = SearchBg),
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
                             ) {
                                 Text("OK", color = TextPrimary)
                             }
@@ -511,7 +599,7 @@ fun AppUpdateDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp)
-                            .border(1.dp, Color(0x33FFFFFF), DialogShape)
+                            .border(1.dp, TextPrimary.copy(alpha = 0.12f), DialogShape)
                     ) {
                         Column(
                             modifier = Modifier
@@ -534,7 +622,7 @@ fun AppUpdateDialog(
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(6.dp))
-                            val sanitizedError = stripLinksFromText(updateState.message)
+                            val sanitizedError = UpdateUtils.stripLinksFromText(updateState.message)
                             if (sanitizedError.isNotEmpty()) {
                                 Text(
                                     text = sanitizedError,
@@ -544,11 +632,24 @@ fun AppUpdateDialog(
                                 )
                             }
                             Spacer(modifier = Modifier.height(16.dp))
-                            Button(
+                            if (onRetry != null && updateState.retryRelease != null && updateState.retryAsset != null) {
+                                Button(
+                                    onClick = onRetry,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = PrimaryPink,
+                                        contentColor = Color.White
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                                ) {
+                                    Text(stringLoc("retry_download"), fontWeight = FontWeight.Bold)
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                            }
+                            OutlinedButton(
                                 onClick = onDismiss,
-                                colors = ButtonDefaults.buttonColors(containerColor = CardBg),
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth().height(48.dp)
                             ) {
                                 Text("OK", color = TextPrimary)
                             }
@@ -617,4 +718,3 @@ fun SettingsUpdateSection(
         }
     }
 }
-

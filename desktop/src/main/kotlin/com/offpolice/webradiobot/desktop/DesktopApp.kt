@@ -522,8 +522,8 @@ fun DesktopApp(
                     updateState = updateState,
                     lang = languageSetting,
                     onDismiss = { updateManager.dismiss() },
-                    onStartDownload = { release, asset ->
-                        updateManager.startDownload(scope, release, asset)
+                    onStartDownload = { release, asset, expectedSha ->
+                        updateManager.startDownload(scope, release, asset, expectedSha)
                     },
                     onCancelDownload = { updateManager.cancelDownload() },
                     onInstall = { ready ->

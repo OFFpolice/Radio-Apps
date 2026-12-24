@@ -8,6 +8,10 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
 import com.offpolice.webradiobot.BuildConfig
+import com.offpolice.webradiobot.shared.UpdateDownloadEngine
+import com.offpolice.webradiobot.shared.UpdateDownloadPhase
+import com.offpolice.webradiobot.shared.UpdateKind
+import com.offpolice.webradiobot.shared.UpdateUtils
 import com.squareup.moshi.Moshi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -19,17 +23,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import okhttp3.ResponseBody
-import retrofit2.Call
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.GET
-import retrofit2.http.Streaming
-import retrofit2.http.Url
 import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
@@ -38,18 +37,14 @@ interface GitHubDataService {
     suspend fun getLatestRelease(): Response<GithubRelease>
 }
 
-interface DownloadService {
-    @GET
-    @Streaming
-    fun downloadFile(@Url fileUrl: String): Call<ResponseBody>
-}
-
 sealed interface UpdateState {
     data object Idle : UpdateState
     data object Checking : UpdateState
     data class UpdateAvailable(
         val release: GithubRelease,
         val apkAsset: GithubAsset?,
+        val expectedSha256: String?,
+        val updateKind: UpdateKind,
         val currentVersion: String,
         val newVersion: String,
         val isManualCheck: Boolean = false
@@ -59,18 +54,27 @@ sealed interface UpdateState {
         val isManualCheck: Boolean = false
     ) : UpdateState
     data class Downloading(
+        val phase: UpdateDownloadPhase,
         val percentage: Float, // 0.0f .. 1.0f
         val downloadedBytes: Long,
         val totalBytes: Long,
-        val version: String
+        val speedBytesPerSec: Long,
+        val etaSeconds: Long,
+        val version: String,
+        val updateKind: UpdateKind
     ) : UpdateState
     data class ReadyToInstall(
         val apkFile: File,
-        val version: String
+        val version: String,
+        val updateKind: UpdateKind,
+        val sha256Verified: Boolean
     ) : UpdateState
     data class Error(
         val message: String,
-        val isManualCheck: Boolean = false
+        val isManualCheck: Boolean = false,
+        val retryRelease: GithubRelease? = null,
+        val retryAsset: GithubAsset? = null,
+        val retrySha256: String? = null
     ) : UpdateState
 }
 
@@ -80,7 +84,7 @@ class AppUpdateManager(private val context: Context) {
 
     private val okHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
         .build()
@@ -92,12 +96,6 @@ class AppUpdateManager(private val context: Context) {
         .build()
         .create(GitHubDataService::class.java)
 
-    private val downloadService: DownloadService = Retrofit.Builder()
-        .baseUrl("https://github.com/")
-        .client(okHttpClient)
-        .build()
-        .create(DownloadService::class.java)
-
     private val _updateState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val updateState: StateFlow<UpdateState> = _updateState.asStateFlow()
 
@@ -107,19 +105,25 @@ class AppUpdateManager(private val context: Context) {
     private val _isUpdateInProcessFlow = MutableStateFlow(false)
     val isUpdateInProcessFlow: StateFlow<Boolean> = _isUpdateInProcessFlow.asStateFlow()
 
-    private var activeDownloadCall: Call<ResponseBody>? = null
+    @Volatile
+    private var cancelRequested = false
+    @Volatile
+    private var activeConnection: HttpURLConnection? = null
     private var downloadJob: Job? = null
 
     val currentVersionName: String
         get() = try {
             val pInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.PackageInfoFlags.of(0))
+                context.packageManager.getPackageInfo(
+                    context.packageName,
+                    android.content.pm.PackageManager.PackageInfoFlags.of(0)
+                )
             } else {
                 @Suppress("DEPRECATION")
                 context.packageManager.getPackageInfo(context.packageName, 0)
             }
             pInfo.versionName?.takeIf { it.isNotBlank() } ?: BuildConfig.VERSION_NAME
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             BuildConfig.VERSION_NAME
         }
 
@@ -131,16 +135,16 @@ class AppUpdateManager(private val context: Context) {
             val response = gitHubDataService.getLatestRelease()
             if (response.isSuccessful && response.body() != null) {
                 val release = response.body()!!
-                val cleanRemoteTag = release.tagName.trim().trimStart('v', 'V')
-                val currentVersion = currentVersionName.trim().trimStart('v', 'V')
-
-                if (isNewerVersion(cleanRemoteTag, currentVersion)) {
+                if (isNewerVersion(release.tagName, currentVersionName)) {
                     val apkAsset = release.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
-                        ?: release.assets.firstOrNull()
+                    val kind = UpdateUtils.classifyUpdate(release.tagName, currentVersionName)
+                    val expectedSha = apkAsset?.let { resolveExpectedSha256(release, it.name) }
 
                     _updateState.value = UpdateState.UpdateAvailable(
                         release = release,
                         apkAsset = apkAsset,
+                        expectedSha256 = expectedSha,
+                        updateKind = kind,
                         currentVersion = currentVersionName,
                         newVersion = release.tagName,
                         isManualCheck = isManualCheck
@@ -153,110 +157,109 @@ class AppUpdateManager(private val context: Context) {
                 }
             } else {
                 _updateState.value = UpdateState.Error(
-                    message = "GitHub API response: ${response.code()}",
+                    message = "HTTP ${response.code()}",
                     isManualCheck = isManualCheck
                 )
             }
-        } catch (e: UnknownHostException) {
+        } catch (_: UnknownHostException) {
             _updateState.value = UpdateState.Error(
-                message = "Нет подключения к интернету",
+                message = "No internet connection",
                 isManualCheck = isManualCheck
             )
         } catch (e: Exception) {
             Log.e("AppUpdateManager", "Check update error", e)
             _updateState.value = UpdateState.Error(
-                message = e.localizedMessage ?: "Ошибка проверки обновлений",
+                message = UpdateUtils.stripLinksFromText(e.localizedMessage ?: "Update check failed"),
                 isManualCheck = isManualCheck
             )
         }
     }
 
+    private fun resolveExpectedSha256(release: GithubRelease, assetName: String): String? {
+        val fromBody = UpdateUtils.extractSha256(release.body.orEmpty(), assetName)
+        if (fromBody != null) return fromBody
+
+        val checksumAsset = release.assets.firstOrNull {
+            it.name.contains("sha256", ignoreCase = true) && it.name.contains("android", ignoreCase = true)
+        } ?: release.assets.firstOrNull {
+            it.name.contains("sha256", ignoreCase = true) || it.name.contains("checksum", ignoreCase = true)
+        } ?: return null
+
+        val url = checksumAsset.browserDownloadUrl.takeIf { it.startsWith("https://", ignoreCase = true) }
+            ?: return null
+        val text = UpdateDownloadEngine.fetchTextUtf8(
+            url = url,
+            userAgent = "WebRadioBot-Android/$currentVersionName"
+        ) ?: return null
+        return UpdateUtils.extractSha256(text, assetName)
+    }
+
     fun startDownload(
         coroutineScope: CoroutineScope,
         release: GithubRelease,
-        asset: GithubAsset
+        asset: GithubAsset,
+        expectedSha256: String? = null
     ) {
         if (_isUpdateInProcessFlow.value) return
 
+        cancelRequested = false
         downloadJob?.cancel()
         downloadJob = coroutineScope.launch(Dispatchers.IO) {
             val downloadUrl = asset.browserDownloadUrl.ifBlank {
                 "https://github.com/OFFpolice/Radio-Apps/releases/download/${release.tagName}/${asset.name}"
             }
-            val destinationFile = File(context.externalCacheDir ?: context.cacheDir, "app-release.apk")
+            val safeFileName = asset.name.ifBlank { "webradiobot-update.apk" }
+                .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            val destinationFile = File(context.externalCacheDir ?: context.cacheDir, safeFileName)
+            val kind = UpdateUtils.classifyUpdate(release.tagName, currentVersionName)
 
             try {
                 _isUpdateInProcessFlow.value = true
                 _percentageFlow.value = 0f
-                _updateState.value = UpdateState.Downloading(
-                    percentage = 0f,
-                    downloadedBytes = 0L,
-                    totalBytes = asset.size,
-                    version = release.tagName
+
+                val resolvedSha = expectedSha256 ?: resolveExpectedSha256(release, asset.name)
+                val shaVerified = UpdateDownloadEngine.downloadWithResumeAndVerify(
+                    url = downloadUrl,
+                    destinationFile = destinationFile,
+                    expectedSize = asset.size,
+                    expectedSha256 = resolvedSha,
+                    expectedFormat = UpdateDownloadEngine.ExpectedFormat.APK,
+                    userAgent = "WebRadioBot-Android/$currentVersionName",
+                    maxRetries = 3,
+                    isCancelled = { cancelRequested },
+                    onConnectionCreated = { activeConnection = it },
+                    onProgress = { progress ->
+                        _percentageFlow.value = progress.percentage
+                        _updateState.value = UpdateState.Downloading(
+                            phase = progress.phase,
+                            percentage = progress.percentage,
+                            downloadedBytes = progress.downloadedBytes,
+                            totalBytes = progress.totalBytes,
+                            speedBytesPerSec = progress.speedBytesPerSec,
+                            etaSeconds = progress.etaSeconds,
+                            version = release.tagName,
+                            updateKind = kind
+                        )
+                    }
                 )
 
-                if (destinationFile.exists()) {
-                    destinationFile.delete()
+                _isUpdateInProcessFlow.value = false
+                _percentageFlow.value = 1f
+                _updateState.value = UpdateState.ReadyToInstall(
+                    apkFile = destinationFile,
+                    version = release.tagName,
+                    updateKind = kind,
+                    sha256Verified = shaVerified
+                )
+
+                withContext(Dispatchers.Main) {
+                    installApk(destinationFile)
                 }
-
-                val call = downloadService.downloadFile(downloadUrl)
-                activeDownloadCall = call
-                val response = call.execute()
-                val body = response.body()
-
-                if (response.isSuccessful && body != null) {
-                    val inputStream = body.byteStream()
-                    val outputStream = FileOutputStream(destinationFile)
-                    val buffer = ByteArray(8 * 1024)
-                    var bytesRead: Int
-                    var totalBytesRead = 0L
-                    val contentLength = if (body.contentLength() > 0) body.contentLength() else asset.size
-                    var lastPercentage = -1
-
-                    try {
-                        while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                            outputStream.write(buffer, 0, bytesRead)
-                            totalBytesRead += bytesRead
-
-                            val currentPercentage = if (contentLength > 0) {
-                                (totalBytesRead * 100 / contentLength).toInt().coerceIn(0, 100)
-                            } else {
-                                0
-                            }
-
-                            if (currentPercentage != lastPercentage) {
-                                lastPercentage = currentPercentage
-                                val progressFloat = currentPercentage / 100f
-                                _percentageFlow.value = progressFloat
-                                _updateState.value = UpdateState.Downloading(
-                                    percentage = progressFloat,
-                                    downloadedBytes = totalBytesRead,
-                                    totalBytes = contentLength,
-                                    version = release.tagName
-                                )
-                            }
-                        }
-                        outputStream.flush()
-                    } finally {
-                        outputStream.close()
-                        inputStream.close()
-                    }
-
-                    _isUpdateInProcessFlow.value = false
-                    _percentageFlow.value = 1f
-                    _updateState.value = UpdateState.ReadyToInstall(
-                        apkFile = destinationFile,
-                        version = release.tagName
-                    )
-
-                    // Automatically prompt installation
-                    withContext(Dispatchers.Main) {
-                        installApk(destinationFile)
-                    }
-                } else {
-                    throw IOException("HTTP error: ${response.code()}")
-                }
-            } catch (e: CancellationException) {
+            } catch (_: InterruptedException) {
+                _isUpdateInProcessFlow.value = false
+                _percentageFlow.value = 0f
+                _updateState.value = UpdateState.Idle
+            } catch (_: CancellationException) {
                 _isUpdateInProcessFlow.value = false
                 _percentageFlow.value = 0f
                 _updateState.value = UpdateState.Idle
@@ -265,17 +268,24 @@ class AppUpdateManager(private val context: Context) {
                 _isUpdateInProcessFlow.value = false
                 _percentageFlow.value = 0f
                 _updateState.value = UpdateState.Error(
-                    message = e.localizedMessage ?: "Ошибка скачивания обновления",
-                    isManualCheck = true
+                    message = UpdateUtils.stripLinksFromText(e.localizedMessage ?: "Download failed"),
+                    isManualCheck = true,
+                    retryRelease = release,
+                    retryAsset = asset,
+                    retrySha256 = expectedSha256
                 )
             } finally {
-                activeDownloadCall = null
+                activeConnection = null
             }
         }
     }
 
     fun cancelDownload() {
-        activeDownloadCall?.cancel()
+        cancelRequested = true
+        try {
+            activeConnection?.disconnect()
+        } catch (_: Exception) {
+        }
         downloadJob?.cancel()
         _isUpdateInProcessFlow.value = false
         _percentageFlow.value = 0f
@@ -288,7 +298,6 @@ class AppUpdateManager(private val context: Context) {
             return false
         }
 
-        // On Android 8.0+ (API 26), verify if app has permission to install unknown apps
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (!context.packageManager.canRequestPackageInstalls()) {
                 try {
@@ -337,23 +346,7 @@ class AppUpdateManager(private val context: Context) {
             }
         }
 
-        fun isNewerVersion(remoteVersion: String, currentVersion: String): Boolean {
-            val cleanRemote = remoteVersion.trim().trimStart('v', 'V')
-            val cleanCurrent = currentVersion.trim().trimStart('v', 'V')
-            if (cleanRemote.isBlank() || cleanCurrent.isBlank()) return false
-            if (cleanRemote == cleanCurrent) return false
-
-            val remoteParts = cleanRemote.split(".").mapNotNull { it.toIntOrNull() }
-            val currentParts = cleanCurrent.split(".").mapNotNull { it.toIntOrNull() }
-
-            val maxLen = maxOf(remoteParts.size, currentParts.size)
-            for (i in 0 until maxLen) {
-                val r = remoteParts.getOrElse(i) { 0 }
-                val c = currentParts.getOrElse(i) { 0 }
-                if (r > c) return true
-                if (r < c) return false
-            }
-            return cleanRemote != cleanCurrent
-        }
+        fun isNewerVersion(remoteVersion: String, currentVersion: String): Boolean =
+            UpdateUtils.isNewerVersion(remoteVersion, currentVersion)
     }
 }

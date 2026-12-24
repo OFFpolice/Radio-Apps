@@ -1,5 +1,7 @@
 package com.offpolice.webradiobot.desktop
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,10 +20,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.SystemUpdateAlt
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -30,6 +34,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,14 +47,42 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.offpolice.webradiobot.shared.SharedLanguageSetting
 import com.offpolice.webradiobot.shared.SharedLoc
+import com.offpolice.webradiobot.shared.UpdateDownloadPhase
+import com.offpolice.webradiobot.shared.UpdateKind
+import com.offpolice.webradiobot.shared.UpdateUtils
 import kotlin.math.roundToInt
+
+@Composable
+private fun DesktopUpdateKindBadge(kind: UpdateKind, lang: SharedLanguageSetting) {
+    val (bgColor, textColor) = when (kind) {
+        UpdateKind.MAJOR -> Color(0x33E91E63) to PrimaryPink
+        UpdateKind.MINOR -> Color(0x26F06292) to Color(0xFFF48FB1)
+        UpdateKind.PATCH -> Color(0x2629B6F6) to Color(0xFF4FC3F7)
+        UpdateKind.MICRO_PATCH -> Color(0x26FFA726) to Color(0xFFFFB74D)
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(bgColor)
+            .border(1.dp, textColor.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .padding(horizontal = 9.dp, vertical = 3.dp)
+    ) {
+        Text(
+            text = SharedLoc.get(lang, UpdateUtils.kindLabelKey(kind)),
+            color = textColor,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.8.sp
+        )
+    }
+}
 
 @Composable
 fun DesktopUpdateDialog(
     updateState: DesktopUpdateState,
     lang: SharedLanguageSetting,
     onDismiss: () -> Unit,
-    onStartDownload: (DesktopGithubRelease, DesktopGithubAsset) -> Unit,
+    onStartDownload: (DesktopGithubRelease, DesktopGithubAsset, String?) -> Unit,
     onCancelDownload: () -> Unit,
     onInstall: (DesktopUpdateState.ReadyToInstall) -> Unit
 ) {
@@ -75,48 +108,77 @@ fun DesktopUpdateDialog(
     ) {
         Column(
             modifier = Modifier
-                .width(460.dp)
+                .width(480.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(CardBg)
-                .border(1.dp, TextPrimary.copy(alpha = 0.08f), RoundedCornerShape(22.dp))
+                .border(1.dp, TextPrimary.copy(alpha = 0.1f), RoundedCornerShape(22.dp))
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             when (updateState) {
                 is DesktopUpdateState.UpdateAvailable -> {
                     val changelog = remember(updateState.release.body) {
-                        DesktopUpdateManager.stripLinksFromText(updateState.release.body.orEmpty())
+                        UpdateUtils.stripLinksFromText(updateState.release.body.orEmpty())
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape).background(PrimaryPink.copy(alpha = 0.14f)),
+                            modifier = Modifier.size(46.dp).clip(CircleShape).background(PrimaryPink.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Default.SystemUpdateAlt, contentDescription = null, tint = PrimaryPink, modifier = Modifier.size(22.dp))
                         }
                         Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            DesktopUpdateKindBadge(updateState.updateKind, lang)
                             Text(
                                 SharedLoc.get(lang, "new_version_available"),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
-                            Text(
-                                "v${updateState.currentVersion} → ${updateState.newVersion}",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = PrimaryPink
-                            )
                         }
                     }
 
-                    updateState.installerAsset?.let { asset ->
-                        if (asset.size > 0L) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(SearchBg.copy(alpha = 0.65f))
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            "v${updateState.currentVersion.trim().trimStart('v', 'V')}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextSecondary
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = PrimaryPink,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            "v${updateState.newVersion.trim().trimStart('v', 'V')}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PrimaryPink
+                        )
+                        updateState.installerAsset?.takeIf { it.size > 0L }?.let { asset ->
+                            Spacer(Modifier.weight(1f))
                             Text(
-                                "${SharedLoc.get(lang, "update_size")}: ${DesktopUpdateManager.formatBytes(asset.size)}",
-                                fontSize = 12.sp,
-                                color = TextSecondary
+                                UpdateUtils.formatBytes(asset.size),
+                                fontSize = 11.sp,
+                                color = TextMuted
+                            )
+                        }
+                        if (!updateState.expectedSha256.isNullOrBlank()) {
+                            Icon(
+                                imageVector = Icons.Default.VerifiedUser,
+                                contentDescription = SharedLoc.get(lang, "update_verified_sha"),
+                                tint = Color(0xFF4CAF50),
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
@@ -168,11 +230,19 @@ fun DesktopUpdateDialog(
                         }
                         if (updateState.installerAsset != null) {
                             Button(
-                                onClick = { onStartDownload(updateState.release, updateState.installerAsset) },
+                                onClick = {
+                                    onStartDownload(
+                                        updateState.release,
+                                        updateState.installerAsset,
+                                        updateState.expectedSha256
+                                    )
+                                },
                                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryPink, contentColor = Color.White),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f).height(44.dp)
                             ) {
+                                Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(7.dp))
                                 Text(SharedLoc.get(lang, "update_now"), fontWeight = FontWeight.Bold)
                             }
                         }
@@ -180,40 +250,65 @@ fun DesktopUpdateDialog(
                 }
 
                 is DesktopUpdateState.Downloading -> {
-                    val pct = (updateState.percentage * 100f).roundToInt().coerceIn(0, 100)
+                    val animatedProgress by animateFloatAsState(
+                        targetValue = updateState.percentage.coerceIn(0f, 1f),
+                        animationSpec = tween(durationMillis = 180)
+                    )
+                    val pct = (animatedProgress * 100f).roundToInt().coerceIn(0, 100)
+                    val phaseLabel = when (updateState.phase) {
+                        UpdateDownloadPhase.CONNECTING -> SharedLoc.get(lang, "update_phase_connecting")
+                        UpdateDownloadPhase.DOWNLOADING -> SharedLoc.get(lang, "update_phase_downloading")
+                        UpdateDownloadPhase.VERIFYING -> SharedLoc.get(lang, "update_phase_verifying")
+                        UpdateDownloadPhase.READY -> SharedLoc.get(lang, "update_phase_ready")
+                    }
+
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier.size(44.dp).clip(CircleShape).background(PrimaryPink.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.Download, contentDescription = null, tint = PrimaryPink, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.CloudDownload, contentDescription = null, tint = PrimaryPink, modifier = Modifier.size(22.dp))
                         }
                         Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                SharedLoc.get(lang, "downloading_update"),
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary
-                            )
-                            Text(updateState.version, fontSize = 12.sp, color = PrimaryPink)
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            DesktopUpdateKindBadge(updateState.updateKind, lang)
+                            Text(phaseLabel, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                            Text("v${updateState.version.trim().trimStart('v', 'V')}", fontSize = 12.sp, color = PrimaryPink)
                         }
                         Text("$pct%", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PrimaryPink)
                     }
 
-                    LinearProgressIndicator(
-                        progress = { updateState.percentage.coerceIn(0f, 1f) },
-                        color = PrimaryPink,
-                        trackColor = SearchBg,
-                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
-                    )
-
-                    val sizeLine = if (updateState.totalBytes > 0L) {
-                        "${DesktopUpdateManager.formatBytes(updateState.downloadedBytes)} / ${DesktopUpdateManager.formatBytes(updateState.totalBytes)}"
+                    if (updateState.phase == UpdateDownloadPhase.CONNECTING || updateState.phase == UpdateDownloadPhase.VERIFYING) {
+                        LinearProgressIndicator(
+                            color = PrimaryPink,
+                            trackColor = SearchBg,
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                        )
                     } else {
-                        DesktopUpdateManager.formatBytes(updateState.downloadedBytes)
+                        LinearProgressIndicator(
+                            progress = { animatedProgress },
+                            color = PrimaryPink,
+                            trackColor = SearchBg,
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                        )
                     }
-                    Text(sizeLine, fontSize = 12.sp, color = TextSecondary)
+
+                    val metaParts = buildList {
+                        if (updateState.totalBytes > 0L) {
+                            add("${UpdateUtils.formatBytes(updateState.downloadedBytes)} / ${UpdateUtils.formatBytes(updateState.totalBytes)}")
+                        } else if (updateState.downloadedBytes > 0L) {
+                            add(UpdateUtils.formatBytes(updateState.downloadedBytes))
+                        }
+                        val speed = UpdateUtils.formatSpeed(updateState.speedBytesPerSec)
+                        if (speed.isNotEmpty()) add(speed)
+                        val eta = UpdateUtils.formatEta(updateState.etaSeconds)
+                        if (eta.isNotEmpty()) add(eta)
+                    }
+                    Text(
+                        metaParts.joinToString(" • ").ifEmpty { " " },
+                        fontSize = 12.sp,
+                        color = TextSecondary
+                    )
 
                     OutlinedButton(
                         onClick = onCancelDownload,
@@ -227,22 +322,56 @@ fun DesktopUpdateDialog(
                 is DesktopUpdateState.ReadyToInstall -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(0x224CAF50)),
+                            modifier = Modifier.size(46.dp).clip(CircleShape).background(Color(0x224CAF50)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(24.dp))
                         }
                         Spacer(Modifier.width(12.dp))
-                        Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            DesktopUpdateKindBadge(updateState.updateKind, lang)
                             Text(
                                 SharedLoc.get(lang, "update_downloaded"),
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
-                            Text(updateState.version, fontSize = 12.sp, color = PrimaryPink)
+                            Text("v${updateState.version.trim().trimStart('v', 'V')}", fontSize = 12.sp, color = PrimaryPink)
                         }
                     }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0x1C4CAF50))
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VerifiedUser,
+                            contentDescription = null,
+                            tint = Color(0xFF4CAF50),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = SharedLoc.get(
+                                lang,
+                                if (updateState.sha256Verified) "update_verified_sha" else "update_verified_package"
+                            ),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF66BB6A)
+                        )
+                    }
+
+                    Text(
+                        SharedLoc.get(lang, "update_installer_hint"),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = TextSecondary
+                    )
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
@@ -298,7 +427,7 @@ fun DesktopUpdateDialog(
 
                 is DesktopUpdateState.Error -> {
                     val cleanMsg = remember(updateState.message) {
-                        DesktopUpdateManager.stripLinksFromText(updateState.message)
+                        UpdateUtils.stripLinksFromText(updateState.message)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -320,13 +449,39 @@ fun DesktopUpdateDialog(
                             }
                         }
                     }
-                    Button(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(containerColor = SecondaryPink, contentColor = Color.White),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().height(42.dp)
-                    ) {
-                        Text(SharedLoc.get(lang, "ok"), fontWeight = FontWeight.SemiBold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (updateState.retryRelease != null && updateState.retryAsset != null) {
+                            OutlinedButton(
+                                onClick = onDismiss,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(42.dp)
+                            ) {
+                                Text(SharedLoc.get(lang, "ok"), color = TextSecondary)
+                            }
+                            Button(
+                                onClick = {
+                                    onStartDownload(
+                                        updateState.retryRelease,
+                                        updateState.retryAsset,
+                                        updateState.retrySha256
+                                    )
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPink, contentColor = Color.White),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f).height(42.dp)
+                            ) {
+                                Text(SharedLoc.get(lang, "retry_download"), fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            Button(
+                                onClick = onDismiss,
+                                colors = ButtonDefaults.buttonColors(containerColor = SecondaryPink, contentColor = Color.White),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().height(42.dp)
+                            ) {
+                                Text(SharedLoc.get(lang, "ok"), fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                 }
 

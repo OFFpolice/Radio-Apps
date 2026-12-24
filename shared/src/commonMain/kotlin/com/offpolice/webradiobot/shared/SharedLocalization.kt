@@ -128,7 +128,51 @@ object SharedLoc {
         "update_size" to "Size",
         "no_exe_found" to "No Windows installer found in this release",
         "btn_cancel" to "Cancel",
-        "ok" to "OK"
+        "ok" to "OK",
+        "retry_download" to "Retry",
+        "update_type_major" to "MAJOR",
+        "update_type_minor" to "MINOR",
+        "update_type_patch" to "PATCH",
+        "update_type_micro_patch" to "MICRO-PATCH",
+        "update_phase_connecting" to "Connecting to server...",
+        "update_phase_downloading" to "Downloading update...",
+        "update_phase_verifying" to "Verifying package integrity...",
+        "update_phase_ready" to "Ready to install",
+        "update_verified_sha" to "SHA-256 verified",
+        "update_verified_package" to "Package verified",
+        "update_integrity_failed" to "Integrity verification failed",
+        "update_installer_hint" to "The app will close while the installer updates your files. Your favorites and settings are preserved.",
+        "installer_title" to "WebRadioBot Setup",
+        "installer_subtitle" to "Install or update WebRadioBot Desktop",
+        "installer_step_welcome" to "Welcome",
+        "installer_step_options" to "Options",
+        "installer_step_install" to "Install",
+        "installer_step_done" to "Done",
+        "installer_welcome_desc" to "Welcome to the WebRadioBot Desktop setup wizard. Your favorite stations and settings are always kept safe during updates and patches.",
+        "installer_feature_audio" to "Built-in MP3 engine & 12-band equalizer",
+        "installer_feature_updates" to "Verified updates, patches & micro-patches",
+        "installer_feature_radio" to "Listen to MANGORADIO live while installing",
+        "installer_install_dir" to "Installation folder",
+        "installer_browse" to "Browse",
+        "installer_desktop_shortcut" to "Create desktop shortcut",
+        "installer_start_shortcut" to "Create Start Menu shortcut",
+        "installer_launch_after" to "Launch WebRadioBot after setup",
+        "installer_btn_start" to "Install",
+        "installer_btn_next" to "Continue",
+        "installer_btn_back" to "Back",
+        "installer_btn_finish" to "Launch WebRadioBot",
+        "installer_btn_close" to "Finish",
+        "installer_preparing" to "Preparing installation...",
+        "installer_downloading_payload" to "Downloading WebRadioBot package...",
+        "installer_closing_app" to "Closing running WebRadioBot instance...",
+        "installer_extracting" to "Installing files...",
+        "installer_shortcuts" to "Creating shortcuts & registering app...",
+        "installer_complete_title" to "Installation complete!",
+        "installer_complete_desc" to "WebRadioBot Desktop is ready to use.",
+        "installer_mode_bundled" to "Offline package ready",
+        "installer_mode_online" to "Online download via GitHub Releases",
+        "installer_radio_badge" to "LIVE IN INSTALLER",
+        "installer_error_title" to "Installation failed"
     )
 
     private val ru = mapOf(
@@ -240,7 +284,51 @@ object SharedLoc {
         "update_size" to "Размер",
         "no_exe_found" to "В этом релизе не найден установщик для Windows",
         "btn_cancel" to "Отмена",
-        "ok" to "ОК"
+        "ok" to "ОК",
+        "retry_download" to "Повторить",
+        "update_type_major" to "МАЖОРНОЕ",
+        "update_type_minor" to "ОБНОВЛЕНИЕ",
+        "update_type_patch" to "ПАТЧ",
+        "update_type_micro_patch" to "МИКРОПАТЧ",
+        "update_phase_connecting" to "Подключение к серверу...",
+        "update_phase_downloading" to "Загрузка обновления...",
+        "update_phase_verifying" to "Проверка целостности пакета...",
+        "update_phase_ready" to "Готово к установке",
+        "update_verified_sha" to "SHA-256 подтверждён",
+        "update_verified_package" to "Пакет проверен",
+        "update_integrity_failed" to "Ошибка проверки целостности",
+        "update_installer_hint" to "Приложение закроется на время установки. Избранное и настройки полностью сохранятся.",
+        "installer_title" to "Установка WebRadioBot",
+        "installer_subtitle" to "Установка и обновление WebRadioBot Desktop",
+        "installer_step_welcome" to "Обзор",
+        "installer_step_options" to "Параметры",
+        "installer_step_install" to "Установка",
+        "installer_step_done" to "Готово",
+        "installer_welcome_desc" to "Добро пожаловать в мастер установки WebRadioBot Desktop. Ваши избранные станции и настройки полностью сохраняются при обновлениях и патчах.",
+        "installer_feature_audio" to "Встроенный аудиодвижок MP3 и 12-полосный эквалайзер",
+        "installer_feature_updates" to "Проверка SHA-256 для патчей и микропатчей",
+        "installer_feature_radio" to "Слушайте MANGORADIO прямо во время установки",
+        "installer_install_dir" to "Папка установки",
+        "installer_browse" to "Обзор",
+        "installer_desktop_shortcut" to "Создать ярлык на рабочем столе",
+        "installer_start_shortcut" to "Добавить в меню «Пуск»",
+        "installer_launch_after" to "Запустить WebRadioBot после завершения",
+        "installer_btn_start" to "Установить",
+        "installer_btn_next" to "Продолжить",
+        "installer_btn_back" to "Назад",
+        "installer_btn_finish" to "Запустить WebRadioBot",
+        "installer_btn_close" to "Готово",
+        "installer_preparing" to "Подготовка к установке...",
+        "installer_downloading_payload" to "Загрузка пакета WebRadioBot...",
+        "installer_closing_app" to "Завершение работающего WebRadioBot...",
+        "installer_extracting" to "Копирование файлов...",
+        "installer_shortcuts" to "Создание ярлыков и регистрация...",
+        "installer_complete_title" to "Установка завершена!",
+        "installer_complete_desc" to "WebRadioBot Desktop готов к работе.",
+        "installer_mode_bundled" to "Автономный пакет готов",
+        "installer_mode_online" to "Загрузка через GitHub Releases",
+        "installer_radio_badge" to "ЭФИР В УСТАНОВЩИКЕ",
+        "installer_error_title" to "Ошибка установки"
     )
 
     private val uk = en + mapOf(
@@ -321,7 +409,27 @@ object SharedLoc {
         "update_size" to "Розмір",
         "no_exe_found" to "У цьому релізі не знайдено інсталятор для Windows",
         "btn_cancel" to "Скасувати",
-        "ok" to "ОК"
+        "ok" to "ОК",
+        "retry_download" to "Повторити",
+        "update_type_major" to "МАЖОРНЕ",
+        "update_type_minor" to "ОНОВЛЕННЯ",
+        "update_type_patch" to "ПАТЧ",
+        "update_type_micro_patch" to "МІКРОПАТЧ",
+        "update_phase_connecting" to "Підключення до сервера...",
+        "update_phase_downloading" to "Завантаження оновлення...",
+        "update_phase_verifying" to "Перевірка цілісності пакета...",
+        "update_phase_ready" to "Готово до встановлення",
+        "update_verified_sha" to "SHA-256 підтверджено",
+        "update_verified_package" to "Пакет перевірено",
+        "update_integrity_failed" to "Помилка перевірки цілісності",
+        "installer_title" to "Встановлення WebRadioBot",
+        "installer_subtitle" to "Встановлення та оновлення WebRadioBot Desktop",
+        "installer_step_welcome" to "Огляд",
+        "installer_step_options" to "Параметри",
+        "installer_step_install" to "Встановлення",
+        "installer_step_done" to "Готово",
+        "installer_complete_title" to "Встановлення завершено!",
+        "installer_radio_badge" to "ЕФІР В ІНСТАЛЯТОРІ"
     )
 
     private val ja = en + mapOf(
@@ -345,7 +453,16 @@ object SharedLoc {
         "eq_preset_podcast" to "ポッドキャスト",
         "privacy_policy" to "プライバシーポリシー",
         "terms_of_use" to "利用規約",
-        "legal_close" to "閉じる"
+        "legal_close" to "閉じる",
+        "retry_download" to "再試行",
+        "update_type_major" to "メジャー",
+        "update_type_minor" to "アップデート",
+        "update_type_patch" to "パッチ",
+        "update_type_micro_patch" to "マイクロパッチ",
+        "update_phase_connecting" to "サーバーに接続中...",
+        "update_phase_verifying" to "整合性を検証中...",
+        "update_phase_ready" to "インストール準備完了",
+        "update_verified_sha" to "SHA-256 検証済み"
     )
 
     private val ko = en + mapOf(
@@ -366,7 +483,16 @@ object SharedLoc {
         "eq_preset_flat" to "플랫",
         "privacy_policy" to "개인정보 처리방침",
         "terms_of_use" to "이용약관",
-        "legal_close" to "닫기"
+        "legal_close" to "닫기",
+        "retry_download" to "다시 시도",
+        "update_type_major" to "메이저",
+        "update_type_minor" to "업데이트",
+        "update_type_patch" to "패치",
+        "update_type_micro_patch" to "마이크로 패치",
+        "update_phase_connecting" to "서버에 연결 중...",
+        "update_phase_verifying" to "무결성 검증 중...",
+        "update_phase_ready" to "설치 준비 완료",
+        "update_verified_sha" to "SHA-256 검증됨"
     )
 
     private val zhCn = en + mapOf(
@@ -386,7 +512,16 @@ object SharedLoc {
         "eq_reset" to "重置",
         "privacy_policy" to "隐私政策",
         "terms_of_use" to "使用条款",
-        "legal_close" to "关闭"
+        "legal_close" to "关闭",
+        "retry_download" to "重试",
+        "update_type_major" to "重大更新",
+        "update_type_minor" to "功能更新",
+        "update_type_patch" to "补丁",
+        "update_type_micro_patch" to "微补丁",
+        "update_phase_connecting" to "正在连接服务器...",
+        "update_phase_verifying" to "正在校验安装包完整性...",
+        "update_phase_ready" to "准备安装",
+        "update_verified_sha" to "SHA-256 已验证"
     )
 
     private val zhTw = en + mapOf(
@@ -408,7 +543,16 @@ object SharedLoc {
         "eq_preset_podcast" to "播客",
         "privacy_policy" to "隱私權政策",
         "terms_of_use" to "使用條款",
-        "legal_close" to "關閉"
+        "legal_close" to "關閉",
+        "retry_download" to "重試",
+        "update_type_major" to "重大更新",
+        "update_type_minor" to "功能更新",
+        "update_type_patch" to "修補程式",
+        "update_type_micro_patch" to "微型修補",
+        "update_phase_connecting" to "正在連線至伺服器...",
+        "update_phase_verifying" to "正在驗證安裝套件完整性...",
+        "update_phase_ready" to "準備安裝",
+        "update_verified_sha" to "SHA-256 已驗證"
     )
 
     fun resolve(setting: SharedLanguageSetting): SharedLanguageSetting {
