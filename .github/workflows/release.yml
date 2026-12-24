@@ -177,3 +177,88 @@ jobs:
       - name: Clean up release keystore
         if: always()
         run: rm -f my-upload-key.jks /tmp/keystore_info.txt
+
+  release-desktop:
+    name: Build & Publish Windows EXE
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Determine Release Tag & Version
+        id: release_info
+        shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag_name }}
+          INPUT_TITLE: ${{ github.event.inputs.release_title }}
+          REF_NAME: ${{ github.ref }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            RAW_TAG="$INPUT_TAG"
+          elif [[ "$REF_NAME" == refs/tags/* ]]; then
+            RAW_TAG="${REF_NAME#refs/tags/}"
+          else
+            LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+            RAW_TAG="${LATEST_TAG:-v1.0.0}"
+          fi
+          CLEAN_VER="${RAW_TAG#v}"
+          CLEAN_VER="${CLEAN_VER#V}"
+          TAG="v${CLEAN_VER}"
+          TITLE="${INPUT_TITLE:-WebRadioBot $TAG}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$CLEAN_VER" >> "$GITHUB_OUTPUT"
+          echo "title=$TITLE" >> "$GITHUB_OUTPUT"
+          echo "Building Windows EXE tag=$TAG versionName=$CLEAN_VER"
+
+      - name: Build Windows EXE Installer
+        shell: bash
+        run: |
+          ./gradlew :desktop:packageExe --stacktrace -PversionName="${{ steps.release_info.outputs.version_name }}"
+
+      - name: Rename Windows EXE Installer
+        shell: bash
+        env:
+          TAG: ${{ steps.release_info.outputs.tag }}
+        run: |
+          EXE_FILE=$(find desktop/build/compose/binaries/main/exe -name "*.exe" | head -n 1)
+          if [ -z "$EXE_FILE" ]; then
+            echo "Error: No .exe installer found in desktop/build/compose/binaries/main/exe"
+            exit 1
+          fi
+          OUT_EXE="webradiobot-${TAG}-windows-x64.exe"
+          cp "$EXE_FILE" "$OUT_EXE"
+          ls -lh "$OUT_EXE"
+
+      - name: Upload Windows EXE to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_info.outputs.tag }}
+          name: ${{ steps.release_info.outputs.title }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            webradiobot-${{ steps.release_info.outputs.tag }}-windows-x64.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Windows EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: webradiobot-${{ steps.release_info.outputs.tag }}-windows-exe
+          path: webradiobot-${{ steps.release_info.outputs.tag }}-windows-x64.exe
+          retention-days: 30
+

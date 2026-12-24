@@ -84,6 +84,7 @@ secrets {
 
 // Some unused dependencies are commented out below instead of being removed.
 dependencies {
+  implementation(project(":shared"))
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.compose.material.icons.core)

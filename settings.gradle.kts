@@ -24,4 +24,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "WebRadioBot"
 
+include(":shared")
 include(":app")
+include(":desktop")
