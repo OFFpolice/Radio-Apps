@@ -104,7 +104,7 @@ compose.desktop {
             }
             vendor = "OFFpolice"
             copyright = "© 2026 OFFpolice"
-            modules("java.desktop", "java.logging", "java.naming", "jdk.unsupported")
+            modules("java.desktop", "java.logging", "java.naming", "java.management", "jdk.unsupported", "jdk.crypto.ec")
 
             windows {
                 iconFile.set(project.file("src/main/resources/app_icon.ico"))

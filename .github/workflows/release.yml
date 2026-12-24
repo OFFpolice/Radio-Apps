@@ -230,37 +230,53 @@ jobs:
           echo "Building Windows Desktop tag=$TAG versionName=$CLEAN_VER"
 
       - name: Build Portable App Image & Branded Setup EXE
-        shell: pwsh
+        shell: bash
         env:
           TAG: ${{ steps.release_info.outputs.tag }}
           VER: ${{ steps.release_info.outputs.version_name }}
         run: |
+          set -euo pipefail
+          if [ ! -f "gradlew" ]; then
+            gradle wrapper --gradle-version 9.3.1
+          fi
+          chmod +x gradlew
+
           # 1. Build portable WebRadioBot app image
-          ./gradlew :desktop:createDistributable --stacktrace "-PversionName=$VER"
-          $appImageDir = "desktop/build/compose/binaries/main/app/WebRadioBot"
-          if (-not (Test-Path $appImageDir)) {
-            throw "App image not found at $appImageDir"
-          }
-          $portableZip = "webradiobot-$TAG-windows-x64-portable.zip"
-          Compress-Archive -Path "$appImageDir\*" -DestinationPath $portableZip -Force
+          ./gradlew :desktop:createDistributable --stacktrace -PversionName="$VER"
+
+          APP_EXE=$(find desktop/build/compose/binaries -type f -name "WebRadioBot.exe" | head -n 1 || true)
+          if [ -z "$APP_EXE" ]; then
+            echo "Error: WebRadioBot.exe not found under desktop/build/compose/binaries"
+            find desktop/build/compose/binaries -maxdepth 5 2>/dev/null || true
+            exit 1
+          fi
+          APP_IMAGE_DIR=$(dirname "$APP_EXE")
+          echo "Found app image at: $APP_IMAGE_DIR"
+
+          PORTABLE_ZIP="webradiobot-${TAG}-windows-x64-portable.zip"
+          rm -f "$PORTABLE_ZIP"
+          pwsh -NoProfile -Command "Compress-Archive -Path '${APP_IMAGE_DIR}/*' -DestinationPath '${PORTABLE_ZIP}' -Force"
+          ls -lh "$PORTABLE_ZIP"
 
           # 2. Bundle portable payload into the branded Compose Desktop Setup installer (with MANGORADIO)
-          Copy-Item -Path $portableZip -Destination "desktop/src/main/resources/webradiobot-payload.zip" -Force
-          ./gradlew :desktop:packageExe --stacktrace "-PversionName=$VER" -PinstallerMode=true
-          Remove-Item "desktop/src/main/resources/webradiobot-payload.zip" -Force -ErrorAction SilentlyContinue
+          cp -f "$PORTABLE_ZIP" "desktop/src/main/resources/webradiobot-payload.zip"
+          trap 'rm -f desktop/src/main/resources/webradiobot-payload.zip' EXIT
+          ./gradlew :desktop:packageExe --stacktrace -PversionName="$VER" -PinstallerMode=true
+          rm -f "desktop/src/main/resources/webradiobot-payload.zip"
 
-          $exeFile = Get-ChildItem -Path "desktop/build/compose/binaries/main/exe" -Filter "*.exe" | Select-Object -First 1
-          if (-not $exeFile) {
-            throw "Branded installer EXE was not generated!"
-          }
-          $outExe = "WebRadioBot-Setup-$TAG-windows-x64.exe"
-          Copy-Item -Path $exeFile.FullName -Destination $outExe -Force
+          EXE_FILE=$(find desktop/build/compose/binaries -type f -name "*.exe" ! -path "*/app/*" | head -n 1 || true)
+          if [ -z "$EXE_FILE" ]; then
+            echo "Error: Branded installer EXE was not generated!"
+            find desktop/build/compose/binaries -maxdepth 5 2>/dev/null || true
+            exit 1
+          fi
+          OUT_EXE="WebRadioBot-Setup-${TAG}-windows-x64.exe"
+          cp -f "$EXE_FILE" "$OUT_EXE"
+          ls -lh "$OUT_EXE"
 
           # 3. Compute SHA-256 checksums for verified patches & micro-patches
-          $zipHash = (Get-FileHash -Path $portableZip -Algorithm SHA256).Hash.ToLower()
-          $exeHash = (Get-FileHash -Path $outExe -Algorithm SHA256).Hash.ToLower()
-          @("$exeHash  $outExe", "$zipHash  $portableZip") | Set-Content -Path "SHA256SUMS-windows.txt" -Encoding UTF8
-          Get-Content "SHA256SUMS-windows.txt"
+          sha256sum "$OUT_EXE" "$PORTABLE_ZIP" > "SHA256SUMS-windows.txt"
+          cat "SHA256SUMS-windows.txt"
 
       - name: Upload Windows Installer & Portable ZIP to GitHub Release
         uses: softprops/action-gh-release@v2
