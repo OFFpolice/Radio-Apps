@@ -109,7 +109,25 @@ object SharedLoc {
         "remove_favorite" to "Remove from favorites",
         "previous_station" to "Previous station",
         "next_station" to "Next station",
-        "clear_search" to "Clear search"
+        "clear_search" to "Clear search",
+        "setting_updates" to "Updates",
+        "check_updates" to "Check for updates",
+        "checking_updates" to "Checking for updates...",
+        "current_version" to "Current version",
+        "latest_version_installed" to "You have the latest version installed",
+        "new_version_available" to "New version available",
+        "update_now" to "Update now",
+        "update_later" to "Later",
+        "downloading_update" to "Downloading update...",
+        "install_update" to "Install",
+        "update_downloaded" to "Update downloaded",
+        "update_error" to "Update error",
+        "changelog_title" to "What's new:",
+        "no_changelog" to "No release notes provided",
+        "update_size" to "Size",
+        "no_exe_found" to "No Windows installer found in this release",
+        "btn_cancel" to "Cancel",
+        "ok" to "OK"
     )
 
     private val ru = mapOf(
@@ -202,7 +220,25 @@ object SharedLoc {
         "remove_favorite" to "Убрать из избранного",
         "previous_station" to "Предыдущая станция",
         "next_station" to "Следующая станция",
-        "clear_search" to "Очистить поиск"
+        "clear_search" to "Очистить поиск",
+        "setting_updates" to "Обновления",
+        "check_updates" to "Проверить обновления",
+        "checking_updates" to "Проверка обновлений...",
+        "current_version" to "Текущая версия",
+        "latest_version_installed" to "Установлена последняя версия",
+        "new_version_available" to "Доступна новая версия",
+        "update_now" to "Обновить",
+        "update_later" to "Позже",
+        "downloading_update" to "Загрузка обновления...",
+        "install_update" to "Установить",
+        "update_downloaded" to "Обновление загружено",
+        "update_error" to "Ошибка обновления",
+        "changelog_title" to "Что нового:",
+        "no_changelog" to "Описание изменений не указано",
+        "update_size" to "Размер",
+        "no_exe_found" to "В этом релизе не найден установщик для Windows",
+        "btn_cancel" to "Отмена",
+        "ok" to "ОК"
     )
 
     private val uk = en + mapOf(
@@ -263,7 +299,25 @@ object SharedLoc {
         "legal_consent_title" to "Ласкаво просимо до WebRadioBot",
         "legal_consent_body" to "Перед початком використання ознайомтеся та прийміть Політику конфіденційності та Умови використання.",
         "legal_consent_checkbox" to "Я прочитав(ла) і приймаю Політику конфіденційності та Умови використання",
-        "legal_consent_accept" to "Прийняти та продовжити"
+        "legal_consent_accept" to "Прийняти та продовжити",
+        "setting_updates" to "Оновлення",
+        "check_updates" to "Перевірити оновлення",
+        "checking_updates" to "Перевірка оновлень...",
+        "current_version" to "Поточна версія",
+        "latest_version_installed" to "Встановлено останню версію",
+        "new_version_available" to "Доступна нова версія",
+        "update_now" to "Оновити",
+        "update_later" to "Пізніше",
+        "downloading_update" to "Завантаження оновлення...",
+        "install_update" to "Встановити",
+        "update_downloaded" to "Оновлення завантажено",
+        "update_error" to "Помилка оновлення",
+        "changelog_title" to "Що нового:",
+        "no_changelog" to "Опис змін не вказано",
+        "update_size" to "Розмір",
+        "no_exe_found" to "У цьому релізі не знайдено інсталятор для Windows",
+        "btn_cancel" to "Скасувати",
+        "ok" to "ОК"
     )
 
     private val ja = en + mapOf(

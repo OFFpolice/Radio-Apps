@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -129,7 +130,8 @@ fun DesktopApp(
     onToggleMaximize: () -> Unit,
     onClose: () -> Unit,
     repository: DesktopRepository,
-    player: DesktopAudioPlayer
+    player: DesktopAudioPlayer,
+    updateManager: DesktopUpdateManager
 ) {
     val scope = rememberCoroutineScope()
     val initialPrefs = remember { repository.loadPrefs() }
@@ -173,6 +175,7 @@ fun DesktopApp(
     val errorKey by player.errorKey.collectAsState()
     val volume by player.volume.collectAsState()
     val isMuted by player.isMuted.collectAsState()
+    val updateState by updateManager.updateState.collectAsState()
 
     val persist: () -> Unit = {
         repository.savePrefs(
@@ -197,6 +200,13 @@ fun DesktopApp(
         player.setEqualizerEnabled(eqEnabled)
         player.setEqualizerGains(eqGains.toFloatArray())
         repository.discoverServer()
+    }
+
+    // Check GitHub Releases once on launch after legal consent (matching Android)
+    LaunchedEffect(legalAccepted) {
+        if (legalAccepted) {
+            updateManager.checkForUpdates(isManualCheck = false)
+        }
     }
 
     val loadStations: (String, Int) -> Unit = { query, offset ->
@@ -256,14 +266,17 @@ fun DesktopApp(
     }
 
     WebRadioDesktopTheme(themeSetting = themeSetting) {
+        val windowCornerRadius = if (!isMaximized) 14.dp else 0.dp
+        val windowShape = RoundedCornerShape(windowCornerRadius)
         val windowBorderModifier = if (!isMaximized) {
-            Modifier.border(1.dp, DividerColor)
+            Modifier.border(1.dp, DividerColor, windowShape)
         } else {
             Modifier
         }
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .clip(windowShape)
                 .background(DarkBg)
                 .then(windowBorderModifier)
         ) {
@@ -272,6 +285,7 @@ fun DesktopApp(
                 DesktopTitleBar(
                     appIcon = appIcon,
                     isMaximized = isMaximized,
+                    topCornerRadius = windowCornerRadius,
                     onMinimize = onMinimize,
                     onToggleMaximize = onToggleMaximize,
                     onClose = onClose
@@ -350,6 +364,7 @@ fun DesktopApp(
                                 SettingsScreen(
                                     themeSetting = themeSetting,
                                     languageSetting = languageSetting,
+                                    updateState = updateState,
                                     onThemeChange = {
                                         themeSetting = it
                                         persist()
@@ -357,6 +372,11 @@ fun DesktopApp(
                                     onLanguageChange = {
                                         languageSetting = it
                                         persist()
+                                    },
+                                    onCheckUpdates = {
+                                        scope.launch {
+                                            updateManager.checkForUpdates(isManualCheck = true)
+                                        }
                                     },
                                     onOpenLegal = { legalDocToShow = it }
                                 )
@@ -489,7 +509,25 @@ fun DesktopApp(
                 )
             }
 
-            if (!legalAccepted) {
+            if (legalAccepted) {
+                DesktopUpdateDialog(
+                    updateState = updateState,
+                    lang = languageSetting,
+                    onDismiss = { updateManager.dismiss() },
+                    onStartDownload = { release, asset ->
+                        updateManager.startDownload(scope, release, asset)
+                    },
+                    onCancelDownload = { updateManager.cancelDownload() },
+                    onInstall = { ready ->
+                        val launched = updateManager.launchInstaller(ready.installerFile)
+                        if (launched) {
+                            onClose()
+                        } else {
+                            updateManager.dismiss()
+                        }
+                    }
+                )
+            } else {
                 DesktopLegalConsentDialog(
                     lang = languageSetting,
                     onAccept = {
@@ -507,13 +545,16 @@ fun DesktopApp(
 private fun WindowScope.DesktopTitleBar(
     appIcon: ImageBitmap?,
     isMaximized: Boolean,
+    topCornerRadius: Dp,
     onMinimize: () -> Unit,
     onToggleMaximize: () -> Unit,
     onClose: () -> Unit
 ) {
+    val topShape = RoundedCornerShape(topStart = topCornerRadius, topEnd = topCornerRadius)
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(topShape)
             .background(CardBg)
     ) {
         Row(
@@ -1132,8 +1173,10 @@ private fun StationArtwork(url: String?, size: Dp, cornerRadius: Dp, modifier: M
 private fun SettingsScreen(
     themeSetting: SharedThemeSetting,
     languageSetting: SharedLanguageSetting,
+    updateState: DesktopUpdateState,
     onThemeChange: (SharedThemeSetting) -> Unit,
     onLanguageChange: (SharedLanguageSetting) -> Unit,
+    onCheckUpdates: () -> Unit,
     onOpenLegal: (SharedLegalDocType) -> Unit
 ) {
     Column(
@@ -1237,6 +1280,83 @@ private fun SettingsScreen(
                         Spacer(Modifier.width(12.dp))
                         Text(SharedLoc.get(languageSetting, "terms_of_use"), fontSize = 14.sp, color = TextPrimary, modifier = Modifier.weight(1f))
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = TextMuted)
+                    }
+                }
+            }
+
+            // Updates card (GitHub Releases, matching Android)
+            SettingsCard(title = SharedLoc.get(languageSetting, "setting_updates")) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(PrimaryPink.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SystemUpdateAlt,
+                            contentDescription = null,
+                            tint = PrimaryPink,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${SharedLoc.get(languageSetting, "current_version")}: v${DesktopBuildInfo.VERSION_NAME}",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimary
+                        )
+                        val statusText = when (updateState) {
+                            is DesktopUpdateState.Checking -> SharedLoc.get(languageSetting, "checking_updates")
+                            is DesktopUpdateState.UpToDate -> SharedLoc.get(languageSetting, "latest_version_installed")
+                            is DesktopUpdateState.UpdateAvailable ->
+                                "${SharedLoc.get(languageSetting, "new_version_available")}: ${updateState.newVersion}"
+                            is DesktopUpdateState.Downloading -> SharedLoc.get(languageSetting, "downloading_update")
+                            is DesktopUpdateState.ReadyToInstall -> SharedLoc.get(languageSetting, "update_downloaded")
+                            is DesktopUpdateState.Error -> SharedLoc.get(languageSetting, "update_error")
+                            is DesktopUpdateState.Idle -> SharedLoc.get(languageSetting, "check_updates")
+                        }
+                        Text(
+                            text = statusText,
+                            fontSize = 12.sp,
+                            color = if (updateState is DesktopUpdateState.UpdateAvailable) PrimaryPink else TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    val isBusy = updateState is DesktopUpdateState.Checking ||
+                        updateState is DesktopUpdateState.Downloading
+                    Button(
+                        onClick = onCheckUpdates,
+                        enabled = !isBusy,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PrimaryPink,
+                            contentColor = Color.White,
+                            disabledContainerColor = PrimaryPink.copy(alpha = 0.4f),
+                            disabledContentColor = Color.White.copy(alpha = 0.7f)
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        if (isBusy) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else {
+                            Text(
+                                text = SharedLoc.get(languageSetting, "check_updates"),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }

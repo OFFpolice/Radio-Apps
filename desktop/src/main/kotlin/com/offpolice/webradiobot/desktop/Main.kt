@@ -15,6 +15,7 @@ import javax.imageio.ImageIO
 fun main() = application {
     val repository = remember { DesktopRepository() }
     val player = remember { DesktopAudioPlayer() }
+    val updateManager = remember { DesktopUpdateManager() }
     val appIconBitmap = remember {
         try {
             val stream = Thread.currentThread().contextClassLoader.getResourceAsStream("app_icon.png")
@@ -29,6 +30,7 @@ fun main() = application {
 
     DisposableEffect(Unit) {
         onDispose {
+            updateManager.close()
             player.release()
             repository.close()
         }
@@ -37,6 +39,7 @@ fun main() = application {
     val windowState = rememberWindowState(width = 1160.dp, height = 760.dp)
 
     val handleClose: () -> Unit = {
+        updateManager.close()
         player.release()
         repository.close()
         exitApplication()
@@ -47,7 +50,8 @@ fun main() = application {
         title = "WebRadioBot",
         icon = iconPainter,
         state = windowState,
-        undecorated = true
+        undecorated = true,
+        transparent = true
     ) {
         window.minimumSize = Dimension(860, 580)
         DesktopApp(
@@ -64,7 +68,8 @@ fun main() = application {
             },
             onClose = handleClose,
             repository = repository,
-            player = player
+            player = player,
+            updateManager = updateManager
         )
     }
 }
