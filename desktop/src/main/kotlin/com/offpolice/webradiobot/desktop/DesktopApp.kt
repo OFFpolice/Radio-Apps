@@ -5,10 +5,15 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,13 +42,16 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FilterNone
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
@@ -52,6 +60,16 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.foundation.window.WindowDraggableArea
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.window.WindowScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -104,6 +122,12 @@ private enum class DesktopTab { RADIO, FAVORITES, SETTINGS }
 
 @Composable
 fun DesktopApp(
+    windowScope: WindowScope,
+    appIcon: ImageBitmap?,
+    isMaximized: Boolean,
+    onMinimize: () -> Unit,
+    onToggleMaximize: () -> Unit,
+    onClose: () -> Unit,
     repository: DesktopRepository,
     player: DesktopAudioPlayer
 ) {
@@ -232,19 +256,42 @@ fun DesktopApp(
     }
 
     WebRadioDesktopTheme(themeSetting = themeSetting) {
-        Box(modifier = Modifier.fillMaxSize().background(DarkBg)) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    // Left Sidebar Navigation
-                    DesktopSidebar(
-                        activeTab = activeTab,
-                        favoritesCount = favorites.size,
-                        lang = languageSetting,
-                        onSelectTab = {
-                            activeTab = it
-                            showFullPlayer = false
-                        }
-                    )
+        val windowBorderModifier = if (!isMaximized) {
+            Modifier.border(1.dp, DividerColor)
+        } else {
+            Modifier
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(DarkBg)
+                .then(windowBorderModifier)
+        ) {
+            // Custom undecorated title bar adapting automatically to Dark / Light / System theme
+            with(windowScope) {
+                DesktopTitleBar(
+                    appIcon = appIcon,
+                    isMaximized = isMaximized,
+                    onMinimize = onMinimize,
+                    onToggleMaximize = onToggleMaximize,
+                    onClose = onClose
+                )
+            }
+
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        // Left Sidebar Navigation
+                        DesktopSidebar(
+                            appIcon = appIcon,
+                            activeTab = activeTab,
+                            favoritesCount = favorites.size,
+                            lang = languageSetting,
+                            onSelectTab = {
+                                activeTab = it
+                                showFullPlayer = false
+                            }
+                        )
 
                     Box(
                         modifier = Modifier
@@ -350,7 +397,7 @@ fun DesktopApp(
             }
 
             // Full-Screen Player Overlay
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = showFullPlayer,
                 enter = fadeIn() + slideInVertically { it / 6 },
                 exit = fadeOut() + slideOutVertically { it / 6 }
@@ -451,12 +498,203 @@ fun DesktopApp(
                     }
                 )
             }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WindowScope.DesktopTitleBar(
+    appIcon: ImageBitmap?,
+    isMaximized: Boolean,
+    onMinimize: () -> Unit,
+    onToggleMaximize: () -> Unit,
+    onClose: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(CardBg)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(38.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            WindowDraggableArea(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .pointerInput(Unit) {
+                        detectTapGestures(onDoubleTap = { onToggleMaximize() })
+                    }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(start = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MobileAppIcon(appIcon = appIcon, size = 18.dp, cornerRadius = 4.dp)
+                    Spacer(Modifier.width(9.dp))
+                    Text(
+                        text = "WebRadioBot",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            WindowCaptionButton(
+                icon = Icons.Default.Remove,
+                contentDescription = "Minimize",
+                hoverBackground = TextPrimary.copy(alpha = 0.08f),
+                hoverTint = TextPrimary,
+                onClick = onMinimize
+            )
+            WindowCaptionButton(
+                icon = if (isMaximized) Icons.Default.FilterNone else Icons.Default.CropSquare,
+                contentDescription = if (isMaximized) "Restore" else "Maximize",
+                hoverBackground = TextPrimary.copy(alpha = 0.08f),
+                hoverTint = TextPrimary,
+                iconSize = if (isMaximized) 13.dp else 15.dp,
+                onClick = onToggleMaximize
+            )
+            WindowCaptionButton(
+                icon = Icons.Default.Close,
+                contentDescription = "Close",
+                hoverBackground = Color(0xFFE81123),
+                hoverTint = Color.White,
+                onClick = onClose
+            )
+        }
+        HorizontalDivider(color = DividerColor, thickness = 1.dp)
+    }
+}
+
+@Composable
+private fun WindowCaptionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    hoverBackground: Color,
+    hoverTint: Color,
+    iconSize: Dp = 16.dp,
+    onClick: () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+
+    Box(
+        modifier = Modifier
+            .width(46.dp)
+            .fillMaxHeight()
+            .hoverable(interactionSource)
+            .background(if (isHovered) hoverBackground else Color.Transparent)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (isHovered) hoverTint else TextSecondary,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+/**
+ * Renders the exact mobile WebRadioBot adaptive launcher icon (from ic_launcher_background.xml
+ * and ic_launcher_foreground.xml) as a crisp vector Canvas, or displays the loaded PNG bitmap.
+ */
+@Composable
+fun MobileAppIcon(
+    appIcon: ImageBitmap?,
+    size: Dp,
+    cornerRadius: Dp,
+    modifier: Modifier = Modifier
+) {
+    if (appIcon != null) {
+        Image(
+            bitmap = appIcon,
+            contentDescription = "WebRadioBot",
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .size(size)
+                .clip(RoundedCornerShape(cornerRadius))
+        )
+    } else {
+        Canvas(
+            modifier = modifier
+                .size(size)
+                .clip(RoundedCornerShape(cornerRadius))
+        ) {
+            drawRect(
+                brush = Brush.linearGradient(
+                    0f to Color(0xFF121212),
+                    0.5f to Color(0xFF1A1215),
+                    1f to Color(0xFF350819),
+                    start = Offset.Zero,
+                    end = Offset(this.size.width, this.size.height)
+                )
+            )
+            val crop = 16f
+            val visible = 108f - crop * 2f
+            val s = this.size.minDimension / visible
+            withTransform({
+                translate(-crop * s, -crop * s)
+                scale(s, s, Offset.Zero)
+            }) {
+                val tower = Path().apply {
+                    moveTo(54f, 65f)
+                    lineTo(50f, 84f)
+                    lineTo(58f, 84f)
+                    close()
+                    moveTo(54f, 54f)
+                    cubicTo(56.76f, 54f, 59f, 51.76f, 59f, 49f)
+                    cubicTo(59f, 46.24f, 56.76f, 44f, 54f, 44f)
+                    cubicTo(51.24f, 44f, 49f, 46.24f, 49f, 49f)
+                    cubicTo(49f, 51.76f, 51.24f, 54f, 54f, 54f)
+                    close()
+                }
+                drawPath(tower, color = PrimaryPink)
+
+                val innerWave = Path().apply {
+                    moveTo(43f, 40.5f)
+                    cubicTo(38.5f, 45.5f, 38.5f, 52.5f, 43f, 57.5f)
+                    moveTo(65f, 40.5f)
+                    cubicTo(69.5f, 45.5f, 69.5f, 52.5f, 65f, 57.5f)
+                }
+                drawPath(
+                    innerWave,
+                    color = LightPink,
+                    style = Stroke(width = 3.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+
+                val outerWave = Path().apply {
+                    moveTo(34f, 31.5f)
+                    cubicTo(26.5f, 40.5f, 26.5f, 57.5f, 34f, 66.5f)
+                    moveTo(74f, 31.5f)
+                    cubicTo(81.5f, 40.5f, 81.5f, 57.5f, 74f, 66.5f)
+                }
+                drawPath(
+                    outerWave,
+                    color = PrimaryPink,
+                    style = Stroke(width = 3.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun DesktopSidebar(
+    appIcon: ImageBitmap?,
     activeTab: DesktopTab,
     favoritesCount: Int,
     lang: SharedLanguageSetting,
@@ -474,15 +712,7 @@ private fun DesktopSidebar(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(PrimaryPink.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Default.Radio, contentDescription = null, tint = PrimaryPink, modifier = Modifier.size(22.dp))
-            }
+            MobileAppIcon(appIcon = appIcon, size = 38.dp, cornerRadius = 10.dp)
             Spacer(Modifier.width(10.dp))
             Column {
                 Text("WebRadioBot", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = TextPrimary)

@@ -59,6 +59,48 @@ val TextPrimary @Composable get() = LocalDesktopColors.current.textPrimary
 val TextSecondary @Composable get() = LocalDesktopColors.current.textSecondary
 val TextMuted @Composable get() = LocalDesktopColors.current.textMuted
 
+private val systemPrefersDark: Boolean by lazy {
+    detectSystemDarkTheme()
+}
+
+private fun detectSystemDarkTheme(): Boolean {
+    return try {
+        val os = System.getProperty("os.name").orEmpty().lowercase()
+        when {
+            os.contains("win") -> {
+                val proc = ProcessBuilder(
+                    "reg", "query",
+                    "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                    "/v", "AppsUseLightTheme"
+                ).redirectErrorStream(true).start()
+                val out = proc.inputStream.bufferedReader().readText()
+                proc.waitFor()
+                when {
+                    out.contains("0x1") -> false
+                    out.contains("0x0") -> true
+                    else -> true
+                }
+            }
+            os.contains("mac") -> {
+                val proc = ProcessBuilder("defaults", "read", "-g", "AppleInterfaceStyle")
+                    .redirectErrorStream(true).start()
+                val out = proc.inputStream.bufferedReader().readText()
+                proc.waitFor()
+                out.contains("Dark", ignoreCase = true)
+            }
+            else -> {
+                val proc = ProcessBuilder("gsettings", "get", "org.gnome.desktop.interface", "color-scheme")
+                    .redirectErrorStream(true).start()
+                val out = proc.inputStream.bufferedReader().readText()
+                proc.waitFor()
+                if (out.contains("prefer-light", ignoreCase = true)) false else true
+            }
+        }
+    } catch (_: Exception) {
+        true
+    }
+}
+
 @Composable
 fun WebRadioDesktopTheme(
     themeSetting: SharedThemeSetting,
@@ -67,7 +109,7 @@ fun WebRadioDesktopTheme(
     val useDark = when (themeSetting) {
         SharedThemeSetting.DARK -> true
         SharedThemeSetting.LIGHT -> false
-        SharedThemeSetting.SYSTEM -> true
+        SharedThemeSetting.SYSTEM -> systemPrefersDark
     }
     val colors = if (useDark) DarkDesktopColors else LightDesktopColors
     val m3Scheme = if (useDark) {
