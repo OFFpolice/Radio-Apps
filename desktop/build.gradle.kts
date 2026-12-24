@@ -19,7 +19,6 @@ kotlin {
 }
 
 val appVersionName = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.0"
-val isInstallerMode = (project.findProperty("installerMode") as String?)?.equals("true", ignoreCase = true) == true
 
 // jpackage requires strictly MAJOR.MINOR.PATCH numeric versions (e.g. 1.0.2),
 // while DesktopBuildInfo.VERSION_NAME preserves 4-part micro-patches (e.g. 1.0.2.1).
@@ -77,31 +76,15 @@ dependencies {
     implementation(libs.vlcj)
 }
 
-tasks.register<JavaExec>("runInstaller") {
-    group = "application"
-    description = "Runs the branded WebRadioBot Desktop Installer UI (with MANGORADIO live player)"
-    dependsOn(tasks.named("classes"))
-    classpath = sourceSets.named("main").get().runtimeClasspath
-    mainClass.set("com.offpolice.webradiobot.desktop.installer.InstallerMainKt")
-}
-
 compose.desktop {
     application {
-        mainClass = if (isInstallerMode) {
-            "com.offpolice.webradiobot.desktop.installer.InstallerMainKt"
-        } else {
-            "com.offpolice.webradiobot.desktop.MainKt"
-        }
+        mainClass = "com.offpolice.webradiobot.desktop.MainKt"
 
         nativeDistributions {
             targetFormats(TargetFormat.Exe, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Dmg)
-            packageName = if (isInstallerMode) "WebRadioBot Setup" else "WebRadioBot"
+            packageName = "WebRadioBot"
             packageVersion = packageVersionNormalized
-            description = if (isInstallerMode) {
-                "WebRadioBot Desktop Branded Setup Wizard"
-            } else {
-                "WebRadioBot — Internet Radio Player"
-            }
+            description = "WebRadioBot — Internet Radio Player"
             vendor = "OFFpolice"
             copyright = "© 2026 OFFpolice"
             modules("java.desktop", "java.logging", "java.naming", "java.management", "jdk.unsupported", "jdk.crypto.ec")
@@ -110,13 +93,9 @@ compose.desktop {
                 iconFile.set(project.file("src/main/resources/app_icon.ico"))
                 menu = true
                 menuGroup = "WebRadioBot"
-                shortcut = !isInstallerMode
+                shortcut = true
                 perUserInstall = true
-                upgradeUuid = if (isInstallerMode) {
-                    "c7f1d940-9a3b-4c28-8e42-7d5a1b6e2f90"
-                } else {
-                    "b8e7b194-4d62-4e85-9a21-6c5f2c4e9d10"
-                }
+                upgradeUuid = "b8e7b194-4d62-4e85-9a21-6c5f2c4e9d10"
             }
 
             linux {
@@ -124,11 +103,7 @@ compose.desktop {
             }
 
             macOS {
-                bundleID = if (isInstallerMode) {
-                    "com.offpolice.webradiobot.desktop.installer"
-                } else {
-                    "com.offpolice.webradiobot.desktop"
-                }
+                bundleID = "com.offpolice.webradiobot.desktop"
             }
         }
     }

@@ -239,25 +239,3 @@ object UpdateUtils {
         }
     }
 }
-
-/**
- * Single verified fallback station bundled inside the Desktop Installer so users
- * can listen to live radio while installing or updating WebRadioBot.
- */
-object InstallerStation {
-    const val STREAM_URL = "https://mangoradio.stream.laut.fm/mangoradio"
-    const val NAME = "MANGORADIO"
-    const val HOMEPAGE = "https://mangoradio.de"
-
-    val defaultStation = SharedStation(
-        stationuuid = "mangoradio-installer-default",
-        name = NAME,
-        url = STREAM_URL,
-        urlResolved = STREAM_URL,
-        homepage = HOMEPAGE,
-        tags = "pop, dance, hits",
-        country = "Germany",
-        codec = "MP3",
-        bitrate = 128
-    )
-}

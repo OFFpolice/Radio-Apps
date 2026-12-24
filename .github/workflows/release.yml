@@ -185,7 +185,7 @@ jobs:
         run: rm -f my-upload-key.jks /tmp/keystore_info.txt
 
   release-desktop:
-    name: Build & Publish Windows Branded Setup + Portable
+    name: Build & Publish Windows EXE
     runs-on: windows-latest
 
     steps:
@@ -227,9 +227,9 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version_name=$CLEAN_VER" >> "$GITHUB_OUTPUT"
           echo "title=$TITLE" >> "$GITHUB_OUTPUT"
-          echo "Building Windows Desktop tag=$TAG versionName=$CLEAN_VER"
+          echo "Building Windows EXE tag=$TAG versionName=$CLEAN_VER"
 
-      - name: Build Portable App Image & Branded Setup EXE
+      - name: Build Windows EXE Installer
         shell: bash
         env:
           TAG: ${{ steps.release_info.outputs.tag }}
@@ -240,45 +240,22 @@ jobs:
             gradle wrapper --gradle-version 9.3.1
           fi
           chmod +x gradlew
+          ./gradlew :desktop:packageExe --stacktrace -PversionName="$VER"
 
-          # 1. Build portable WebRadioBot app image
-          ./gradlew :desktop:createDistributable --stacktrace -PversionName="$VER"
-
-          APP_EXE=$(find desktop/build/compose/binaries -type f -name "WebRadioBot.exe" | head -n 1 || true)
-          if [ -z "$APP_EXE" ]; then
-            echo "Error: WebRadioBot.exe not found under desktop/build/compose/binaries"
-            find desktop/build/compose/binaries -maxdepth 5 2>/dev/null || true
-            exit 1
-          fi
-          APP_IMAGE_DIR=$(dirname "$APP_EXE")
-          echo "Found app image at: $APP_IMAGE_DIR"
-
-          PORTABLE_ZIP="webradiobot-${TAG}-windows-x64-portable.zip"
-          rm -f "$PORTABLE_ZIP"
-          pwsh -NoProfile -Command "Compress-Archive -Path '${APP_IMAGE_DIR}/*' -DestinationPath '${PORTABLE_ZIP}' -Force"
-          ls -lh "$PORTABLE_ZIP"
-
-          # 2. Bundle portable payload into the branded Compose Desktop Setup installer (with MANGORADIO)
-          cp -f "$PORTABLE_ZIP" "desktop/src/main/resources/webradiobot-payload.zip"
-          trap 'rm -f desktop/src/main/resources/webradiobot-payload.zip' EXIT
-          ./gradlew :desktop:packageExe --stacktrace -PversionName="$VER" -PinstallerMode=true
-          rm -f "desktop/src/main/resources/webradiobot-payload.zip"
-
-          EXE_FILE=$(find desktop/build/compose/binaries -type f -name "*.exe" ! -path "*/app/*" | head -n 1 || true)
+          EXE_FILE=$(find desktop/build/compose/binaries -type f -name "*.exe" | head -n 1 || true)
           if [ -z "$EXE_FILE" ]; then
-            echo "Error: Branded installer EXE was not generated!"
+            echo "Error: No .exe installer found under desktop/build/compose/binaries"
             find desktop/build/compose/binaries -maxdepth 5 2>/dev/null || true
             exit 1
           fi
-          OUT_EXE="WebRadioBot-Setup-${TAG}-windows-x64.exe"
+          OUT_EXE="webradiobot-${TAG}-windows-x64.exe"
           cp -f "$EXE_FILE" "$OUT_EXE"
           ls -lh "$OUT_EXE"
 
-          # 3. Compute SHA-256 checksums for verified patches & micro-patches
-          sha256sum "$OUT_EXE" "$PORTABLE_ZIP" > "SHA256SUMS-windows.txt"
+          sha256sum "$OUT_EXE" > "SHA256SUMS-windows.txt"
           cat "SHA256SUMS-windows.txt"
 
-      - name: Upload Windows Installer & Portable ZIP to GitHub Release
+      - name: Upload Windows EXE to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_info.outputs.tag }}
@@ -287,19 +264,17 @@ jobs:
           prerelease: false
           generate_release_notes: true
           files: |
-            WebRadioBot-Setup-${{ steps.release_info.outputs.tag }}-windows-x64.exe
-            webradiobot-${{ steps.release_info.outputs.tag }}-windows-x64-portable.zip
+            webradiobot-${{ steps.release_info.outputs.tag }}-windows-x64.exe
             SHA256SUMS-windows.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upload Windows Artifacts
+      - name: Upload Windows EXE Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: webradiobot-${{ steps.release_info.outputs.tag }}-windows
+          name: webradiobot-${{ steps.release_info.outputs.tag }}-windows-exe
           path: |
-            WebRadioBot-Setup-${{ steps.release_info.outputs.tag }}-windows-x64.exe
-            webradiobot-${{ steps.release_info.outputs.tag }}-windows-x64-portable.zip
+            webradiobot-${{ steps.release_info.outputs.tag }}-windows-x64.exe
             SHA256SUMS-windows.txt
           retention-days: 30
 
