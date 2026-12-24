@@ -522,8 +522,8 @@ fun DesktopApp(
                     updateState = updateState,
                     lang = languageSetting,
                     onDismiss = { updateManager.dismiss() },
-                    onStartDownload = { release, asset, expectedSha ->
-                        updateManager.startDownload(scope, release, asset, expectedSha)
+                    onStartDownload = { release, asset ->
+                        updateManager.startDownload(scope, release, asset)
                     },
                     onCancelDownload = { updateManager.cancelDownload() },
                     onInstall = { ready ->
@@ -531,7 +531,7 @@ fun DesktopApp(
                         if (launched) {
                             onClose()
                         } else {
-                            updateManager.dismiss()
+                            updateManager.reportError("Failed to launch installer")
                         }
                     }
                 )

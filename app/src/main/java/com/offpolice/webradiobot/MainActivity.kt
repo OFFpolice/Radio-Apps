@@ -266,7 +266,7 @@ fun MainAppContent(viewModel: RadioViewModel) {
                 onStartDownload = {
                     val state = updateState
                     if (state is UpdateState.UpdateAvailable && state.apkAsset != null) {
-                        viewModel.startUpdateDownload(state.release, state.apkAsset, state.expectedSha256)
+                        viewModel.startUpdateDownload(state.release, state.apkAsset)
                     }
                 },
                 onCancelDownload = { viewModel.cancelUpdateDownload() },
@@ -274,12 +274,6 @@ fun MainAppContent(viewModel: RadioViewModel) {
                     val state = updateState
                     if (state is UpdateState.ReadyToInstall) {
                         viewModel.installUpdateApk(state.apkFile)
-                    }
-                },
-                onRetry = {
-                    val state = updateState
-                    if (state is UpdateState.Error && state.retryRelease != null && state.retryAsset != null) {
-                        viewModel.startUpdateDownload(state.retryRelease, state.retryAsset, state.retrySha256)
                     }
                 }
             )

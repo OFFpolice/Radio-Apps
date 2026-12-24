@@ -333,9 +333,9 @@ class RadioViewModel(private val application: Application) : AndroidViewModel(ap
         }
     }
 
-    fun startUpdateDownload(release: GithubRelease, asset: GithubAsset, expectedSha256: String? = null) {
+    fun startUpdateDownload(release: GithubRelease, asset: GithubAsset) {
         _isUpdateDialogVisible.value = true
-        updateManager.startDownload(viewModelScope, release, asset, expectedSha256)
+        updateManager.startDownload(viewModelScope, release, asset)
     }
 
     fun cancelUpdateDownload() {

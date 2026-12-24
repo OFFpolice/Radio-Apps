@@ -128,20 +128,7 @@ object SharedLoc {
         "update_size" to "Size",
         "no_exe_found" to "No Windows installer found in this release",
         "btn_cancel" to "Cancel",
-        "ok" to "OK",
-        "retry_download" to "Retry",
-        "update_type_major" to "MAJOR",
-        "update_type_minor" to "MINOR",
-        "update_type_patch" to "PATCH",
-        "update_type_micro_patch" to "MICRO-PATCH",
-        "update_phase_connecting" to "Connecting to server...",
-        "update_phase_downloading" to "Downloading update...",
-        "update_phase_verifying" to "Verifying package integrity...",
-        "update_phase_ready" to "Ready to install",
-        "update_verified_sha" to "SHA-256 verified",
-        "update_verified_package" to "Package verified",
-        "update_integrity_failed" to "Integrity verification failed",
-        "update_installer_hint" to "The app will close while the installer updates your files. Your favorites and settings are preserved."
+        "ok" to "OK"
     )
 
     private val ru = mapOf(
@@ -253,20 +240,7 @@ object SharedLoc {
         "update_size" to "Размер",
         "no_exe_found" to "В этом релизе не найден установщик для Windows",
         "btn_cancel" to "Отмена",
-        "ok" to "ОК",
-        "retry_download" to "Повторить",
-        "update_type_major" to "МАЖОРНОЕ",
-        "update_type_minor" to "ОБНОВЛЕНИЕ",
-        "update_type_patch" to "ПАТЧ",
-        "update_type_micro_patch" to "МИКРОПАТЧ",
-        "update_phase_connecting" to "Подключение к серверу...",
-        "update_phase_downloading" to "Загрузка обновления...",
-        "update_phase_verifying" to "Проверка целостности пакета...",
-        "update_phase_ready" to "Готово к установке",
-        "update_verified_sha" to "SHA-256 подтверждён",
-        "update_verified_package" to "Пакет проверен",
-        "update_integrity_failed" to "Ошибка проверки целостности",
-        "update_installer_hint" to "Приложение закроется на время установки. Избранное и настройки полностью сохранятся."
+        "ok" to "ОК"
     )
 
     private val uk = en + mapOf(
@@ -347,19 +321,7 @@ object SharedLoc {
         "update_size" to "Розмір",
         "no_exe_found" to "У цьому релізі не знайдено інсталятор для Windows",
         "btn_cancel" to "Скасувати",
-        "ok" to "ОК",
-        "retry_download" to "Повторити",
-        "update_type_major" to "МАЖОРНЕ",
-        "update_type_minor" to "ОНОВЛЕННЯ",
-        "update_type_patch" to "ПАТЧ",
-        "update_type_micro_patch" to "МІКРОПАТЧ",
-        "update_phase_connecting" to "Підключення до сервера...",
-        "update_phase_downloading" to "Завантаження оновлення...",
-        "update_phase_verifying" to "Перевірка цілісності пакета...",
-        "update_phase_ready" to "Готово до встановлення",
-        "update_verified_sha" to "SHA-256 підтверджено",
-        "update_verified_package" to "Пакет перевірено",
-        "update_integrity_failed" to "Помилка перевірки цілісності"
+        "ok" to "ОК"
     )
 
     private val ja = en + mapOf(
@@ -383,16 +345,7 @@ object SharedLoc {
         "eq_preset_podcast" to "ポッドキャスト",
         "privacy_policy" to "プライバシーポリシー",
         "terms_of_use" to "利用規約",
-        "legal_close" to "閉じる",
-        "retry_download" to "再試行",
-        "update_type_major" to "メジャー",
-        "update_type_minor" to "アップデート",
-        "update_type_patch" to "パッチ",
-        "update_type_micro_patch" to "マイクロパッチ",
-        "update_phase_connecting" to "サーバーに接続中...",
-        "update_phase_verifying" to "整合性を検証中...",
-        "update_phase_ready" to "インストール準備完了",
-        "update_verified_sha" to "SHA-256 検証済み"
+        "legal_close" to "閉じる"
     )
 
     private val ko = en + mapOf(
@@ -413,16 +366,7 @@ object SharedLoc {
         "eq_preset_flat" to "플랫",
         "privacy_policy" to "개인정보 처리방침",
         "terms_of_use" to "이용약관",
-        "legal_close" to "닫기",
-        "retry_download" to "다시 시도",
-        "update_type_major" to "메이저",
-        "update_type_minor" to "업데이트",
-        "update_type_patch" to "패치",
-        "update_type_micro_patch" to "마이크로 패치",
-        "update_phase_connecting" to "서버에 연결 중...",
-        "update_phase_verifying" to "무결성 검증 중...",
-        "update_phase_ready" to "설치 준비 완료",
-        "update_verified_sha" to "SHA-256 검증됨"
+        "legal_close" to "닫기"
     )
 
     private val zhCn = en + mapOf(
@@ -442,16 +386,7 @@ object SharedLoc {
         "eq_reset" to "重置",
         "privacy_policy" to "隐私政策",
         "terms_of_use" to "使用条款",
-        "legal_close" to "关闭",
-        "retry_download" to "重试",
-        "update_type_major" to "重大更新",
-        "update_type_minor" to "功能更新",
-        "update_type_patch" to "补丁",
-        "update_type_micro_patch" to "微补丁",
-        "update_phase_connecting" to "正在连接服务器...",
-        "update_phase_verifying" to "正在校验安装包完整性...",
-        "update_phase_ready" to "准备安装",
-        "update_verified_sha" to "SHA-256 已验证"
+        "legal_close" to "关闭"
     )
 
     private val zhTw = en + mapOf(
@@ -473,16 +408,7 @@ object SharedLoc {
         "eq_preset_podcast" to "播客",
         "privacy_policy" to "隱私權政策",
         "terms_of_use" to "使用條款",
-        "legal_close" to "關閉",
-        "retry_download" to "重試",
-        "update_type_major" to "重大更新",
-        "update_type_minor" to "功能更新",
-        "update_type_patch" to "修補程式",
-        "update_type_micro_patch" to "微型修補",
-        "update_phase_connecting" to "正在連線至伺服器...",
-        "update_phase_verifying" to "正在驗證安裝套件完整性...",
-        "update_phase_ready" to "準備安裝",
-        "update_verified_sha" to "SHA-256 已驗證"
+        "legal_close" to "關閉"
     )
 
     fun resolve(setting: SharedLanguageSetting): SharedLanguageSetting {

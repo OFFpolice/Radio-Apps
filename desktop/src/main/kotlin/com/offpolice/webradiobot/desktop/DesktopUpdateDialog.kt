@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.SystemUpdateAlt
-import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -47,42 +46,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.offpolice.webradiobot.shared.SharedLanguageSetting
 import com.offpolice.webradiobot.shared.SharedLoc
-import com.offpolice.webradiobot.shared.UpdateDownloadPhase
-import com.offpolice.webradiobot.shared.UpdateKind
-import com.offpolice.webradiobot.shared.UpdateUtils
 import kotlin.math.roundToInt
-
-@Composable
-private fun DesktopUpdateKindBadge(kind: UpdateKind, lang: SharedLanguageSetting) {
-    val (bgColor, textColor) = when (kind) {
-        UpdateKind.MAJOR -> Color(0x33E91E63) to PrimaryPink
-        UpdateKind.MINOR -> Color(0x26F06292) to Color(0xFFF48FB1)
-        UpdateKind.PATCH -> Color(0x2629B6F6) to Color(0xFF4FC3F7)
-        UpdateKind.MICRO_PATCH -> Color(0x26FFA726) to Color(0xFFFFB74D)
-    }
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(bgColor)
-            .border(1.dp, textColor.copy(alpha = 0.45f), RoundedCornerShape(50))
-            .padding(horizontal = 9.dp, vertical = 3.dp)
-    ) {
-        Text(
-            text = SharedLoc.get(lang, UpdateUtils.kindLabelKey(kind)),
-            color = textColor,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 0.8.sp
-        )
-    }
-}
 
 @Composable
 fun DesktopUpdateDialog(
     updateState: DesktopUpdateState,
     lang: SharedLanguageSetting,
     onDismiss: () -> Unit,
-    onStartDownload: (DesktopGithubRelease, DesktopGithubAsset, String?) -> Unit,
+    onStartDownload: (DesktopGithubRelease, DesktopGithubAsset) -> Unit,
     onCancelDownload: () -> Unit,
     onInstall: (DesktopUpdateState.ReadyToInstall) -> Unit
 ) {
@@ -108,7 +79,7 @@ fun DesktopUpdateDialog(
     ) {
         Column(
             modifier = Modifier
-                .width(480.dp)
+                .width(460.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(CardBg)
                 .border(1.dp, TextPrimary.copy(alpha = 0.1f), RoundedCornerShape(22.dp))
@@ -118,37 +89,44 @@ fun DesktopUpdateDialog(
             when (updateState) {
                 is DesktopUpdateState.UpdateAvailable -> {
                     val changelog = remember(updateState.release.body) {
-                        UpdateUtils.stripLinksFromText(updateState.release.body.orEmpty())
+                        DesktopUpdateManager.stripLinksFromText(updateState.release.body.orEmpty())
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            modifier = Modifier.size(46.dp).clip(CircleShape).background(PrimaryPink.copy(alpha = 0.14f)),
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(PrimaryPink.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.SystemUpdateAlt, contentDescription = null, tint = PrimaryPink, modifier = Modifier.size(22.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            DesktopUpdateKindBadge(updateState.updateKind, lang)
-                            Text(
-                                SharedLoc.get(lang, "new_version_available"),
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary
+                            Icon(
+                                imageVector = Icons.Default.SystemUpdateAlt,
+                                contentDescription = null,
+                                tint = PrimaryPink,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = SharedLoc.get(lang, "new_version_available"),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
+                            .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .background(SearchBg.copy(alpha = 0.65f))
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            "v${updateState.currentVersion.trim().trimStart('v', 'V')}",
+                            text = "v${updateState.currentVersion.trim().trimStart('v', 'V')}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = TextSecondary
@@ -160,7 +138,7 @@ fun DesktopUpdateDialog(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            "v${updateState.newVersion.trim().trimStart('v', 'V')}",
+                            text = "v${updateState.newVersion.trim().trimStart('v', 'V')}",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = PrimaryPink
@@ -168,17 +146,9 @@ fun DesktopUpdateDialog(
                         updateState.installerAsset?.takeIf { it.size > 0L }?.let { asset ->
                             Spacer(Modifier.weight(1f))
                             Text(
-                                UpdateUtils.formatBytes(asset.size),
+                                text = DesktopUpdateManager.formatBytes(asset.size),
                                 fontSize = 11.sp,
                                 color = TextMuted
-                            )
-                        }
-                        if (!updateState.expectedSha256.isNullOrBlank()) {
-                            Icon(
-                                imageVector = Icons.Default.VerifiedUser,
-                                contentDescription = SharedLoc.get(lang, "update_verified_sha"),
-                                tint = Color(0xFF4CAF50),
-                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
@@ -196,13 +166,13 @@ fun DesktopUpdateDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            SharedLoc.get(lang, "changelog_title"),
+                            text = SharedLoc.get(lang, "changelog_title"),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = PrimaryPink
                         )
                         Text(
-                            changelog.ifBlank { SharedLoc.get(lang, "no_changelog") },
+                            text = changelog.ifBlank { SharedLoc.get(lang, "no_changelog") },
                             fontSize = 12.sp,
                             lineHeight = 18.sp,
                             color = TextSecondary
@@ -211,7 +181,7 @@ fun DesktopUpdateDialog(
 
                     if (updateState.installerAsset == null) {
                         Text(
-                            SharedLoc.get(lang, "no_exe_found"),
+                            text = SharedLoc.get(lang, "no_exe_found"),
                             fontSize = 12.sp,
                             color = Color(0xFFFF8A65)
                         )
@@ -231,19 +201,25 @@ fun DesktopUpdateDialog(
                         if (updateState.installerAsset != null) {
                             Button(
                                 onClick = {
-                                    onStartDownload(
-                                        updateState.release,
-                                        updateState.installerAsset,
-                                        updateState.expectedSha256
-                                    )
+                                    onStartDownload(updateState.release, updateState.installerAsset)
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPink, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PrimaryPink,
+                                    contentColor = Color.White
+                                ),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f).height(44.dp)
                             ) {
-                                Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Icon(
+                                    imageVector = Icons.Default.CloudDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(17.dp)
+                                )
                                 Spacer(Modifier.width(7.dp))
-                                Text(SharedLoc.get(lang, "update_now"), fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = SharedLoc.get(lang, "update_now"),
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -252,63 +228,84 @@ fun DesktopUpdateDialog(
                 is DesktopUpdateState.Downloading -> {
                     val animatedProgress by animateFloatAsState(
                         targetValue = updateState.percentage.coerceIn(0f, 1f),
-                        animationSpec = tween(durationMillis = 180)
+                        animationSpec = tween(durationMillis = 160)
                     )
                     val pct = (animatedProgress * 100f).roundToInt().coerceIn(0, 100)
-                    val phaseLabel = when (updateState.phase) {
-                        UpdateDownloadPhase.CONNECTING -> SharedLoc.get(lang, "update_phase_connecting")
-                        UpdateDownloadPhase.DOWNLOADING -> SharedLoc.get(lang, "update_phase_downloading")
-                        UpdateDownloadPhase.VERIFYING -> SharedLoc.get(lang, "update_phase_verifying")
-                        UpdateDownloadPhase.READY -> SharedLoc.get(lang, "update_phase_ready")
-                    }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape).background(PrimaryPink.copy(alpha = 0.14f)),
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(PrimaryPink.copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.CloudDownload, contentDescription = null, tint = PrimaryPink, modifier = Modifier.size(22.dp))
+                            Icon(
+                                imageVector = Icons.Default.CloudDownload,
+                                contentDescription = null,
+                                tint = PrimaryPink,
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
                         Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            DesktopUpdateKindBadge(updateState.updateKind, lang)
-                            Text(phaseLabel, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                            Text("v${updateState.version.trim().trimStart('v', 'V')}", fontSize = 12.sp, color = PrimaryPink)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = SharedLoc.get(lang, "downloading_update"),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = "v${updateState.version.trim().trimStart('v', 'V')}",
+                                fontSize = 12.sp,
+                                color = PrimaryPink
+                            )
                         }
-                        Text("$pct%", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = PrimaryPink)
+                        if (updateState.totalBytes > 0L) {
+                            Text(
+                                text = "$pct%",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PrimaryPink
+                            )
+                        }
                     }
 
-                    if (updateState.phase == UpdateDownloadPhase.CONNECTING || updateState.phase == UpdateDownloadPhase.VERIFYING) {
-                        LinearProgressIndicator(
-                            color = PrimaryPink,
-                            trackColor = SearchBg,
-                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
-                        )
-                    } else {
+                    if (updateState.totalBytes > 0L) {
                         LinearProgressIndicator(
                             progress = { animatedProgress },
                             color = PrimaryPink,
                             trackColor = SearchBg,
-                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            color = PrimaryPink,
+                            trackColor = SearchBg,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp))
                         )
                     }
 
-                    val metaParts = buildList {
-                        if (updateState.totalBytes > 0L) {
-                            add("${UpdateUtils.formatBytes(updateState.downloadedBytes)} / ${UpdateUtils.formatBytes(updateState.totalBytes)}")
-                        } else if (updateState.downloadedBytes > 0L) {
-                            add(UpdateUtils.formatBytes(updateState.downloadedBytes))
-                        }
-                        val speed = UpdateUtils.formatSpeed(updateState.speedBytesPerSec)
-                        if (speed.isNotEmpty()) add(speed)
-                        val eta = UpdateUtils.formatEta(updateState.etaSeconds)
-                        if (eta.isNotEmpty()) add(eta)
+                    val sizeLabel = when {
+                        updateState.totalBytes > 0L ->
+                            "${DesktopUpdateManager.formatBytes(updateState.downloadedBytes)} / ${DesktopUpdateManager.formatBytes(updateState.totalBytes)}"
+                        updateState.downloadedBytes > 0L ->
+                            DesktopUpdateManager.formatBytes(updateState.downloadedBytes)
+                        else -> ""
                     }
-                    Text(
-                        metaParts.joinToString(" • ").ifEmpty { " " },
-                        fontSize = 12.sp,
-                        color = TextSecondary
-                    )
+                    if (sizeLabel.isNotEmpty()) {
+                        Text(
+                            text = sizeLabel,
+                            fontSize = 12.sp,
+                            color = TextSecondary
+                        )
+                    }
 
                     OutlinedButton(
                         onClick = onCancelDownload,
@@ -322,58 +319,39 @@ fun DesktopUpdateDialog(
                 is DesktopUpdateState.ReadyToInstall -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            modifier = Modifier.size(46.dp).clip(CircleShape).background(Color(0x224CAF50)),
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x224CAF50)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(24.dp))
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = Color(0xFF4CAF50),
+                                modifier = Modifier.size(24.dp)
+                            )
                         }
                         Spacer(Modifier.width(12.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            DesktopUpdateKindBadge(updateState.updateKind, lang)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                SharedLoc.get(lang, "update_downloaded"),
+                                text = SharedLoc.get(lang, "update_downloaded"),
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
-                            Text("v${updateState.version.trim().trimStart('v', 'V')}", fontSize = 12.sp, color = PrimaryPink)
+                            Text(
+                                text = "v${updateState.version.trim().trimStart('v', 'V')}",
+                                fontSize = 12.sp,
+                                color = PrimaryPink
+                            )
                         }
                     }
 
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0x1C4CAF50))
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.VerifiedUser,
-                            contentDescription = null,
-                            tint = Color(0xFF4CAF50),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = SharedLoc.get(
-                                lang,
-                                if (updateState.sha256Verified) "update_verified_sha" else "update_verified_package"
-                            ),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF66BB6A)
-                        )
-                    }
-
-                    Text(
-                        SharedLoc.get(lang, "update_installer_hint"),
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = TextSecondary
-                    )
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
                             onClick = onDismiss,
                             shape = RoundedCornerShape(12.dp),
@@ -383,11 +361,17 @@ fun DesktopUpdateDialog(
                         }
                         Button(
                             onClick = { onInstall(updateState) },
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryPink, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PrimaryPink,
+                                contentColor = Color.White
+                            ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f).height(44.dp)
                         ) {
-                            Text(SharedLoc.get(lang, "install_update"), fontWeight = FontWeight.Bold)
+                            Text(
+                                text = SharedLoc.get(lang, "install_update"),
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
@@ -395,21 +379,29 @@ fun DesktopUpdateDialog(
                 is DesktopUpdateState.UpToDate -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(0x224CAF50)),
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x224CAF50)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF4CAF50), modifier = Modifier.size(22.dp))
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                tint = Color(0xFF4CAF50),
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
-                                SharedLoc.get(lang, "latest_version_installed"),
+                                text = SharedLoc.get(lang, "latest_version_installed"),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
                             Text(
-                                "${SharedLoc.get(lang, "current_version")}: v${updateState.currentVersion}",
+                                text = "${SharedLoc.get(lang, "current_version")}: v${updateState.currentVersion}",
                                 fontSize = 12.sp,
                                 color = TextSecondary
                             )
@@ -417,7 +409,10 @@ fun DesktopUpdateDialog(
                     }
                     Button(
                         onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(containerColor = SecondaryPink, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SecondaryPink,
+                            contentColor = Color.White
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth().height(42.dp)
                     ) {
@@ -427,19 +422,27 @@ fun DesktopUpdateDialog(
 
                 is DesktopUpdateState.Error -> {
                     val cleanMsg = remember(updateState.message) {
-                        UpdateUtils.stripLinksFromText(updateState.message)
+                        DesktopUpdateManager.stripLinksFromText(updateState.message)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(0x22FF5252)),
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x22FF5252)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = Color(0xFFFF6B6B), modifier = Modifier.size(22.dp))
+                            Icon(
+                                imageVector = Icons.Default.ErrorOutline,
+                                contentDescription = null,
+                                tint = Color(0xFFFF6B6B),
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
-                                SharedLoc.get(lang, "update_error"),
+                                text = SharedLoc.get(lang, "update_error"),
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
@@ -449,39 +452,16 @@ fun DesktopUpdateDialog(
                             }
                         }
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (updateState.retryRelease != null && updateState.retryAsset != null) {
-                            OutlinedButton(
-                                onClick = onDismiss,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f).height(42.dp)
-                            ) {
-                                Text(SharedLoc.get(lang, "ok"), color = TextSecondary)
-                            }
-                            Button(
-                                onClick = {
-                                    onStartDownload(
-                                        updateState.retryRelease,
-                                        updateState.retryAsset,
-                                        updateState.retrySha256
-                                    )
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPink, contentColor = Color.White),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f).height(42.dp)
-                            ) {
-                                Text(SharedLoc.get(lang, "retry_download"), fontWeight = FontWeight.Bold)
-                            }
-                        } else {
-                            Button(
-                                onClick = onDismiss,
-                                colors = ButtonDefaults.buttonColors(containerColor = SecondaryPink, contentColor = Color.White),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().height(42.dp)
-                            ) {
-                                Text(SharedLoc.get(lang, "ok"), fontWeight = FontWeight.SemiBold)
-                            }
-                        }
+                    Button(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SecondaryPink,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(42.dp)
+                    ) {
+                        Text(SharedLoc.get(lang, "ok"), fontWeight = FontWeight.SemiBold)
                     }
                 }
 
