@@ -235,9 +235,9 @@ jobs:
           chmod +x gradlew
           ./gradlew :desktop:createDistributable :desktop:packageExe --stacktrace -PversionName="$VER"
 
-          EXE_FILE=$(find desktop/build/compose/binaries -type f -name "*.exe" | head -n 1 || true)
+          EXE_FILE=$(find desktop/build/compose/binaries/main/exe -type f -name "*.exe" 2>/dev/null | head -n 1 || true)
           if [ -z "$EXE_FILE" ]; then
-            echo "Error: No .exe installer found under desktop/build/compose/binaries"
+            echo "Error: No .exe installer found under desktop/build/compose/binaries/main/exe"
             find desktop/build/compose/binaries -maxdepth 5 2>/dev/null || true
             exit 1
           fi
