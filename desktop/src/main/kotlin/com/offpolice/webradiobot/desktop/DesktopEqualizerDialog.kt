@@ -7,6 +7,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -39,7 +41,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -48,8 +54,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -153,6 +163,7 @@ fun DesktopEqualizerDialog(
             run {
                 val presetsScrollState = rememberScrollState()
                 val scrollScope = rememberCoroutineScope()
+                var isDraggingPresets by remember { mutableStateOf(false) }
                 val canScrollLeft = presetsScrollState.value > 0
                 val canScrollRight = presetsScrollState.value < presetsScrollState.maxValue
 
@@ -180,6 +191,9 @@ fun DesktopEqualizerDialog(
                         Row(
                             modifier = Modifier
                                 .weight(1f)
+                                .pointerHoverIcon(
+                                    if (isDraggingPresets) PointerIcon.Hand else PointerIcon.Default
+                                )
                                 .onPointerEvent(PointerEventType.Scroll) { event ->
                                     val change = event.changes.firstOrNull() ?: return@onPointerEvent
                                     val delta = change.scrollDelta
@@ -187,6 +201,50 @@ fun DesktopEqualizerDialog(
                                     if (step != 0f) {
                                         presetsScrollState.dispatchRawDelta(step * 56f)
                                         change.consume()
+                                    }
+                                }
+                                .pointerInput(presetsScrollState) {
+                                    val touchSlop = viewConfiguration.touchSlop
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(
+                                            requireUnconsumed = false,
+                                            pass = PointerEventPass.Initial
+                                        )
+                                        if (!currentEvent.buttons.isPrimaryPressed) {
+                                            return@awaitEachGesture
+                                        }
+                                        var dragging = false
+                                        var lastX = down.position.x
+                                        var accumulatedDx = 0f
+
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val change = event.changes.firstOrNull { it.id == down.id }
+                                                ?: break
+                                            if (!change.pressed) {
+                                                if (dragging) {
+                                                    change.consume()
+                                                }
+                                                break
+                                            }
+                                            val dx = change.position.x - lastX
+                                            lastX = change.position.x
+                                            if (!dragging) {
+                                                accumulatedDx += dx
+                                                if (abs(accumulatedDx) > touchSlop) {
+                                                    dragging = true
+                                                    isDraggingPresets = true
+                                                    presetsScrollState.dispatchRawDelta(-accumulatedDx)
+                                                    change.consume()
+                                                }
+                                            } else {
+                                                if (dx != 0f) {
+                                                    presetsScrollState.dispatchRawDelta(-dx)
+                                                }
+                                                change.consume()
+                                            }
+                                        }
+                                        isDraggingPresets = false
                                     }
                                 }
                                 .horizontalScroll(presetsScrollState),
