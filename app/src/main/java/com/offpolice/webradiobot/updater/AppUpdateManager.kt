@@ -16,15 +16,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.ResponseBody
 import retrofit2.Call
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.GET
+import retrofit2.http.Headers
 import retrofit2.http.Streaming
 import retrofit2.http.Url
 import java.io.File
@@ -34,6 +37,7 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 interface GitHubDataService {
+    @Headers("Accept: application/vnd.github+json")
     @GET("repos/OFFpolice/Radio-Apps/releases/latest")
     suspend fun getLatestRelease(): Response<GithubRelease>
 }
@@ -83,6 +87,12 @@ class AppUpdateManager(private val context: Context) {
         .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
+        .addInterceptor { chain ->
+            val request = chain.request().newBuilder()
+                .header("User-Agent", "WebRadioBot-Android/$currentVersionName")
+                .build()
+            chain.proceed(request)
+        }
         .build()
 
     private val gitHubDataService: GitHubDataService = Retrofit.Builder()
@@ -92,9 +102,13 @@ class AppUpdateManager(private val context: Context) {
         .build()
         .create(GitHubDataService::class.java)
 
+    private val downloadClient = okHttpClient.newBuilder()
+        .protocols(listOf(Protocol.HTTP_1_1))
+        .build()
+
     private val downloadService: DownloadService = Retrofit.Builder()
         .baseUrl("https://github.com/")
-        .client(okHttpClient)
+        .client(downloadClient)
         .build()
         .create(DownloadService::class.java)
 
@@ -107,6 +121,8 @@ class AppUpdateManager(private val context: Context) {
     private val _isUpdateInProcessFlow = MutableStateFlow(false)
     val isUpdateInProcessFlow: StateFlow<Boolean> = _isUpdateInProcessFlow.asStateFlow()
 
+    @Volatile
+    private var cancelRequested = false
     private var activeDownloadCall: Call<ResponseBody>? = null
     private var downloadJob: Job? = null
 
@@ -177,6 +193,7 @@ class AppUpdateManager(private val context: Context) {
     ) {
         if (_isUpdateInProcessFlow.value) return
 
+        cancelRequested = false
         downloadJob?.cancel()
         downloadJob = coroutineScope.launch(Dispatchers.IO) {
             val downloadUrl = asset.browserDownloadUrl.ifBlank {
@@ -204,38 +221,55 @@ class AppUpdateManager(private val context: Context) {
                 val body = response.body()
 
                 if (response.isSuccessful && body != null) {
-                    val contentLength = if (body.contentLength() > 0L) body.contentLength() else asset.size
-                    val buffer = ByteArray(16 * 1024)
-                    var bytesRead: Int
-                    var totalBytesRead = 0L
-                    var lastPercentage = -1
+                    body.use { responseBody ->
+                        val contentLength = if (responseBody.contentLength() > 0L) responseBody.contentLength() else asset.size
+                        val buffer = ByteArray(16 * 1024)
+                        var bytesRead: Int
+                        var totalBytesRead = 0L
+                        var lastPercentage = -1
 
-                    body.byteStream().use { inputStream ->
-                        FileOutputStream(destinationFile).use { outputStream ->
-                            while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                                outputStream.write(buffer, 0, bytesRead)
-                                totalBytesRead += bytesRead
+                        responseBody.byteStream().use { inputStream ->
+                            FileOutputStream(destinationFile).use { outputStream ->
+                                while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                                    if (cancelRequested || !isActive) {
+                                        throw CancellationException("Download cancelled")
+                                    }
+                                    outputStream.write(buffer, 0, bytesRead)
+                                    totalBytesRead += bytesRead
 
-                                val currentPercentage = if (contentLength > 0L) {
-                                    (totalBytesRead * 100L / contentLength).toInt().coerceIn(0, 100)
-                                } else {
-                                    0
+                                    val currentPercentage = if (contentLength > 0L) {
+                                        (totalBytesRead * 100L / contentLength).toInt().coerceIn(0, 100)
+                                    } else {
+                                        0
+                                    }
+
+                                    if (currentPercentage != lastPercentage) {
+                                        lastPercentage = currentPercentage
+                                        val progressFloat = currentPercentage / 100f
+                                        _percentageFlow.value = progressFloat
+                                        _updateState.value = UpdateState.Downloading(
+                                            percentage = progressFloat,
+                                            downloadedBytes = totalBytesRead,
+                                            totalBytes = contentLength,
+                                            version = release.tagName
+                                        )
+                                    }
                                 }
-
-                                if (currentPercentage != lastPercentage) {
-                                    lastPercentage = currentPercentage
-                                    val progressFloat = currentPercentage / 100f
-                                    _percentageFlow.value = progressFloat
-                                    _updateState.value = UpdateState.Downloading(
-                                        percentage = progressFloat,
-                                        downloadedBytes = totalBytesRead,
-                                        totalBytes = contentLength,
-                                        version = release.tagName
-                                    )
-                                }
+                                outputStream.flush()
                             }
-                            outputStream.flush()
                         }
+                    }
+
+                    if (cancelRequested || !isActive) {
+                        if (destinationFile.exists()) destinationFile.delete()
+                        _isUpdateInProcessFlow.value = false
+                        _percentageFlow.value = 0f
+                        _updateState.value = UpdateState.Idle
+                        return@launch
+                    }
+
+                    if (!destinationFile.exists() || destinationFile.length() <= 0L) {
+                        throw IOException("Downloaded file is empty")
                     }
 
                     _isUpdateInProcessFlow.value = false
@@ -249,20 +283,28 @@ class AppUpdateManager(private val context: Context) {
                         installApk(destinationFile)
                     }
                 } else {
+                    body?.close()
+                    response.errorBody()?.close()
                     throw IOException("HTTP error: ${response.code()}")
                 }
             } catch (_: CancellationException) {
+                if (destinationFile.exists()) destinationFile.delete()
                 _isUpdateInProcessFlow.value = false
                 _percentageFlow.value = 0f
                 _updateState.value = UpdateState.Idle
             } catch (e: Exception) {
-                Log.e("AppUpdateManager", "Download error", e)
+                if (destinationFile.exists()) destinationFile.delete()
                 _isUpdateInProcessFlow.value = false
                 _percentageFlow.value = 0f
-                _updateState.value = UpdateState.Error(
-                    message = e.localizedMessage ?: "Download failed",
-                    isManualCheck = true
-                )
+                if (cancelRequested || !isActive) {
+                    _updateState.value = UpdateState.Idle
+                } else {
+                    Log.e("AppUpdateManager", "Download error", e)
+                    _updateState.value = UpdateState.Error(
+                        message = e.localizedMessage ?: "Download failed",
+                        isManualCheck = true
+                    )
+                }
             } finally {
                 activeDownloadCall = null
             }
@@ -270,6 +312,7 @@ class AppUpdateManager(private val context: Context) {
     }
 
     fun cancelDownload() {
+        cancelRequested = true
         activeDownloadCall?.cancel()
         downloadJob?.cancel()
         _isUpdateInProcessFlow.value = false
