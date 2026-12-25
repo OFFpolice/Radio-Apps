@@ -5,7 +5,6 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.multiplatform)
-    alias(libs.plugins.hydraulic.conveyor)
 }
 
 java {
@@ -21,7 +20,7 @@ kotlin {
 
 val appVersionName = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.0"
 
-// jpackage and Conveyor expect strictly MAJOR.MINOR.PATCH numeric versions (e.g. 1.0.2),
+// jpackage requires strictly MAJOR.MINOR.PATCH numeric versions (e.g. 1.0.2),
 // while DesktopBuildInfo.VERSION_NAME preserves the full tag version if provided.
 val packageVersionNormalized: String = run {
     val clean = appVersionName.trim().trimStart('v', 'V').substringBefore('-').substringBefore('+')
@@ -31,9 +30,6 @@ val packageVersionNormalized: String = run {
     val pat = parts.getOrElse(2) { 0 }.coerceAtLeast(0)
     "$maj.$min.$pat"
 }
-
-group = "com.offpolice.webradiobot"
-version = packageVersionNormalized
 
 abstract class GenerateDesktopBuildInfoTask : DefaultTask() {
     @get:Input
@@ -69,6 +65,7 @@ sourceSets.named("main") {
 
 dependencies {
     implementation(project(":shared"))
+    implementation(compose.desktop.currentOs)
     implementation(compose.material3)
     implementation(compose.materialIconsExtended)
     implementation(libs.kotlinx.coroutines.core)
@@ -77,13 +74,6 @@ dependencies {
     implementation(libs.moshi.kotlin)
     implementation(libs.jlayer)
     implementation(libs.vlcj)
-
-    // Platform-specific Compose Desktop artifacts for Hydraulic Conveyor
-    linuxAmd64(compose.desktop.linux_x64)
-    linuxAarch64(compose.desktop.linux_arm64)
-    macAmd64(compose.desktop.macos_x64)
-    macAarch64(compose.desktop.macos_arm64)
-    windowsAmd64(compose.desktop.windows_x64)
 }
 
 compose.desktop {

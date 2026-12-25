@@ -32,7 +32,6 @@ profileinstaller = "1.4.1"
 composeMultiplatform = "1.9.3"
 jlayer = "1.0.1"
 vlcj = "4.8.3"
-hydraulicConveyor = "2.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -85,4 +84,3 @@ compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "composeMu
 google-devtools-ksp = { id = "com.google.devtools.ksp", version.ref = "googleDevtoolsKsp" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 secrets = { id = "com.google.android.libraries.mapsplatform.secrets-gradle-plugin", version.ref = "secretsGradlePlugin" }
-hydraulic-conveyor = { id = "dev.hydraulic.conveyor", version.ref = "hydraulicConveyor" }
