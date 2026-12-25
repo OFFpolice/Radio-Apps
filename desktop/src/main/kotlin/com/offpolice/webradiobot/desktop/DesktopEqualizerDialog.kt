@@ -1,9 +1,12 @@
 package com.offpolice.webradiobot.desktop
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.HorizontalScrollbar
+import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -20,9 +23,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
@@ -33,13 +39,17 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -53,6 +63,8 @@ import com.offpolice.webradiobot.player.EQUALIZER_MIN_DB
 import com.offpolice.webradiobot.player.EqualizerPreset
 import com.offpolice.webradiobot.shared.SharedLanguageSetting
 import com.offpolice.webradiobot.shared.SharedLoc
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -136,34 +148,109 @@ fun DesktopEqualizerDialog(
             HorizontalDivider(color = DividerColor)
             Spacer(Modifier.height(14.dp))
 
-            // Horizontal scrollable presets row (all 20 presets + Custom)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                EqualizerPreset.entries.forEach { preset ->
-                    val isSelected = selectedPreset == preset
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (isSelected) PrimaryPink else SearchBg)
-                            .clickable { onSelectPreset(preset) }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center
+            // Horizontal scrollable presets row (all 20 presets + Custom) with wheel, arrows & scrollbar
+            @OptIn(ExperimentalComposeUiApi::class)
+            run {
+                val presetsScrollState = rememberScrollState()
+                val scrollScope = rememberCoroutineScope()
+                val canScrollLeft = presetsScrollState.value > 0
+                val canScrollRight = presetsScrollState.value < presetsScrollState.maxValue
+
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = SharedLoc.get(lang, preset.labelKey),
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color.White else TextSecondary
+                        IconButton(
+                            onClick = {
+                                scrollScope.launch { presetsScrollState.animateScrollBy(-220f) }
+                            },
+                            enabled = canScrollLeft,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = null,
+                                tint = if (canScrollLeft) TextPrimary else TextMuted.copy(alpha = 0.4f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .onPointerEvent(PointerEventType.Scroll) { event ->
+                                    val change = event.changes.firstOrNull() ?: return@onPointerEvent
+                                    val delta = change.scrollDelta
+                                    val step = if (abs(delta.y) >= abs(delta.x)) delta.y else delta.x
+                                    if (step != 0f) {
+                                        presetsScrollState.dispatchRawDelta(step * 56f)
+                                        change.consume()
+                                    }
+                                }
+                                .horizontalScroll(presetsScrollState),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            EqualizerPreset.entries.forEach { preset ->
+                                val isSelected = selectedPreset == preset
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (isSelected) PrimaryPink else SearchBg)
+                                        .clickable { onSelectPreset(preset) }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = SharedLoc.get(lang, preset.labelKey),
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) Color.White else TextSecondary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        IconButton(
+                            onClick = {
+                                scrollScope.launch { presetsScrollState.animateScrollBy(220f) }
+                            },
+                            enabled = canScrollRight,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = if (canScrollRight) TextPrimary else TextMuted.copy(alpha = 0.4f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    if (presetsScrollState.maxValue > 0) {
+                        Spacer(Modifier.height(6.dp))
+                        HorizontalScrollbar(
+                            adapter = rememberScrollbarAdapter(presetsScrollState),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 38.dp)
+                                .height(6.dp),
+                            style = ScrollbarStyle(
+                                minimalHeight = 24.dp,
+                                thickness = 4.dp,
+                                shape = RoundedCornerShape(50),
+                                hoverDurationMillis = 200,
+                                unhoverColor = TextMuted.copy(alpha = 0.35f),
+                                hoverColor = PrimaryPink.copy(alpha = 0.85f)
+                            )
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(18.dp))
 
             // 12 vertical faders
             Row(
