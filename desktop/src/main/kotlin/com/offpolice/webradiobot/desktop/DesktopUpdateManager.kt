@@ -23,6 +23,7 @@ import java.io.IOException
 import java.net.UnknownHostException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipInputStream
 
 data class DesktopGithubRelease(
     val id: Long = 0L,
@@ -65,7 +66,9 @@ sealed interface DesktopUpdateState {
     ) : DesktopUpdateState
     data class ReadyToInstall(
         val installerFile: File,
-        val version: String
+        val version: String,
+        val isSelfUpdate: Boolean = false,
+        val extractedAppDir: File? = null
     ) : DesktopUpdateState
     data class Error(
         val message: String,
@@ -74,9 +77,13 @@ sealed interface DesktopUpdateState {
 }
 
 /**
- * Simple GitHub Releases updater for WebRadioBot Desktop (OFFpolice/Radio-Apps).
- * Downloads the Windows installer (.exe / .msi) over HTTPS and launches it
- * detached after a brief delay so the running app releases file locks cleanly.
+ * GitHub Releases updater for WebRadioBot Desktop (OFFpolice/Radio-Apps).
+ *
+ * On writable per-user / portable Windows installs (e.g. %LOCALAPPDATA%\WebRadioBot\),
+ * prefers the portable .zip bundle and performs a silent Telegram-style self-update:
+ * downloads & unpacks into %TEMP%, launches a detached helper that waits for the
+ * current PID to exit, swaps the app files in place without UAC/installer UI, and
+ * restarts WebRadioBot. Falls back to the standard .exe / .msi installer otherwise.
  */
 class DesktopUpdateManager(
     val currentVersionName: String = DesktopBuildInfo.VERSION_NAME
@@ -322,10 +329,39 @@ class DesktopUpdateManager(
                     throw IOException("Downloaded file is empty")
                 }
 
-                _updateState.value = DesktopUpdateState.ReadyToInstall(
-                    installerFile = destFile,
-                    version = release.tagName
-                )
+                val isZipBundle = destFile.name.endsWith(".zip", ignoreCase = true)
+                val currentExe = if (isZipBundle) detectWindowsInstallExecutable() else null
+                if (isZipBundle && currentExe != null) {
+                    val stageDir = File(dir, "extracted")
+                    if (stageDir.exists()) stageDir.deleteRecursively()
+                    stageDir.mkdirs()
+
+                    extractZipSafely(destFile, stageDir)
+
+                    if (cancelRequested || !isActive) {
+                        stageDir.deleteRecursively()
+                        if (destFile.exists()) destFile.delete()
+                        _updateState.value = DesktopUpdateState.Idle
+                        return@launch
+                    }
+
+                    val appRoot = findExtractedAppRoot(stageDir, currentExe.name)
+                        ?: throw IOException("Update archive is missing ${currentExe.name}")
+
+                    _updateState.value = DesktopUpdateState.ReadyToInstall(
+                        installerFile = destFile,
+                        version = release.tagName,
+                        isSelfUpdate = true,
+                        extractedAppDir = appRoot
+                    )
+                } else {
+                    _updateState.value = DesktopUpdateState.ReadyToInstall(
+                        installerFile = destFile,
+                        version = release.tagName,
+                        isSelfUpdate = false,
+                        extractedAppDir = null
+                    )
+                }
             } catch (_: CancellationException) {
                 if (destFile.exists()) destFile.delete()
                 _updateState.value = DesktopUpdateState.Idle
@@ -429,6 +465,179 @@ class DesktopUpdateManager(
             .start()
     }
 
+    /**
+     * Telegram-style silent Windows self-update:
+     * Launches a detached pure-ASCII .cmd helper (receiving all paths via environment
+     * variables so Unicode/Cyrillic/spaces in usernames work reliably) that waits for
+     * our exact PID to exit, mirrors `app/` and copies updated binaries/runtime via
+     * `robocopy` without UAC, deletes the temp staging files, restarts WebRadioBot,
+     * and self-deletes.
+     */
+    fun launchSelfUpdate(sourceAppDir: File): Boolean {
+        val currentExe = detectWindowsInstallExecutable() ?: return false
+        val targetDir = currentExe.parentFile ?: return false
+        if (!sourceAppDir.isDirectory || !File(sourceAppDir, currentExe.name).isFile) {
+            return false
+        }
+
+        return try {
+            val updateDir = File(System.getProperty("java.io.tmpdir"), "WebRadioBot-Update")
+            if (!updateDir.exists()) updateDir.mkdirs()
+
+            val stageDir = File(updateDir, "extracted")
+            val zipFile = sourceAppDir.parentFile?.let { parent ->
+                if (parent == stageDir || sourceAppDir == stageDir) {
+                    updateDir.listFiles()?.firstOrNull {
+                        it.isFile && it.name.endsWith(".zip", ignoreCase = true)
+                    }
+                } else {
+                    null
+                }
+            }
+            val pid = ProcessHandle.current().pid().toString()
+            val scriptFile = File(updateDir, "apply_update.cmd")
+
+            // Pure ASCII script; all paths come from environment variables for Unicode safety.
+            val script = buildString {
+                append("@echo off\r\n")
+                append("setlocal\r\n")
+                append("set \"WAIT_COUNT=0\"\r\n")
+                append(":wait_loop\r\n")
+                append("tasklist /FI \"PID eq %WRB_UPDATE_PID%\" 2>nul | find \"%WRB_UPDATE_PID%\" >nul\r\n")
+                append("if errorlevel 1 goto do_copy\r\n")
+                append("set /a WAIT_COUNT+=1\r\n")
+                append("if %WAIT_COUNT% GEQ 30 goto do_copy\r\n")
+                append("ping -n 2 127.0.0.1 >nul\r\n")
+                append("goto wait_loop\r\n")
+                append(":do_copy\r\n")
+                append("ping -n 2 127.0.0.1 >nul\r\n")
+                append("set \"COPY_RC=0\"\r\n")
+                append("if exist \"%WRB_UPDATE_SRC%\\app\" (\r\n")
+                append("  robocopy \"%WRB_UPDATE_SRC%\\app\" \"%WRB_UPDATE_DST%\\app\" /MIR /R:5 /W:1 /NFL /NDL /NJH /NJS /NC /NS /NP\r\n")
+                append("  if errorlevel 8 set \"COPY_RC=1\"\r\n")
+                append(")\r\n")
+                append("robocopy \"%WRB_UPDATE_SRC%\" \"%WRB_UPDATE_DST%\" /E /IS /IT /R:5 /W:1 /XD app /NFL /NDL /NJH /NJS /NC /NS /NP\r\n")
+                append("if errorlevel 8 set \"COPY_RC=1\"\r\n")
+                append("start \"\" /D \"%WRB_UPDATE_DST%\" \"%WRB_UPDATE_EXE%\"\r\n")
+                append("if \"%COPY_RC%\"==\"0\" (\r\n")
+                append("  if defined WRB_UPDATE_ZIP if exist \"%WRB_UPDATE_ZIP%\" del /F /Q \"%WRB_UPDATE_ZIP%\" >nul 2>&1\r\n")
+                append("  if defined WRB_UPDATE_STAGE if exist \"%WRB_UPDATE_STAGE%\" rmdir /S /Q \"%WRB_UPDATE_STAGE%\" >nul 2>&1\r\n")
+                append(")\r\n")
+                append("(goto) 2>nul & del /F /Q \"%~f0\"\r\n")
+            }
+            scriptFile.writeText(script, Charsets.US_ASCII)
+
+            val pb = ProcessBuilder("cmd.exe", "/c", "call", scriptFile.name)
+                .directory(updateDir)
+                .redirectInput(ProcessBuilder.Redirect.from(File("NUL")))
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+            pb.environment()["WRB_UPDATE_SRC"] = sourceAppDir.absolutePath
+            pb.environment()["WRB_UPDATE_DST"] = targetDir.absolutePath
+            pb.environment()["WRB_UPDATE_EXE"] = currentExe.absolutePath
+            pb.environment()["WRB_UPDATE_PID"] = pid
+            pb.environment()["WRB_UPDATE_STAGE"] = stageDir.absolutePath
+            if (zipFile != null) {
+                pb.environment()["WRB_UPDATE_ZIP"] = zipFile.absolutePath
+            } else {
+                pb.environment().remove("WRB_UPDATE_ZIP")
+            }
+            pb.start()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun extractZipSafely(zipFile: File, destDir: File) {
+        val canonicalDest = destDir.canonicalFile
+        val destPrefix = canonicalDest.path + File.separator
+        ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
+            val buffer = ByteArray(16 * 1024)
+            var entry = zis.nextEntry
+            while (entry != null) {
+                val outFile = File(canonicalDest, entry.name)
+                val canonicalOut = outFile.canonicalFile
+                if (!canonicalOut.path.startsWith(destPrefix) && canonicalOut != canonicalDest) {
+                    throw IOException("Blocked unsafe zip entry: ${entry.name}")
+                }
+                if (entry.isDirectory) {
+                    canonicalOut.mkdirs()
+                } else {
+                    canonicalOut.parentFile?.mkdirs()
+                    FileOutputStream(canonicalOut).use { out ->
+                        while (true) {
+                            val read = zis.read(buffer)
+                            if (read == -1) break
+                            out.write(buffer, 0, read)
+                        }
+                        out.flush()
+                    }
+                }
+                zis.closeEntry()
+                entry = zis.nextEntry
+            }
+        }
+    }
+
+    private fun findExtractedAppRoot(stageDir: File, exeName: String): File? {
+        fun isValidRoot(dir: File): Boolean =
+            dir.isDirectory &&
+                File(dir, exeName).isFile &&
+                File(dir, "app").isDirectory
+
+        if (isValidRoot(stageDir)) return stageDir
+        val children = stageDir.listFiles().orEmpty()
+        for (child in children) {
+            if (isValidRoot(child)) return child
+        }
+        // Fallback: match any single top-level directory containing an app/ dir and WebRadioBot.exe
+        for (child in children) {
+            if (child.isDirectory && File(child, "app").isDirectory) {
+                val hasExe = child.listFiles().orEmpty().any {
+                    it.isFile && it.name.equals(exeName, ignoreCase = true)
+                }
+                if (hasExe) return child
+            }
+        }
+        return null
+    }
+
+    /**
+     * Returns the running packaged Windows executable if and only if we are running
+     * from a jpackage-built `.exe` inside a directory writable without admin rights
+     * (e.g. %LOCALAPPDATA%\WebRadioBot\ or a portable folder).
+     */
+    private fun detectWindowsInstallExecutable(): File? {
+        val os = System.getProperty("os.name").orEmpty().lowercase()
+        if (!os.contains("win")) return null
+
+        val candidatePath = System.getProperty("jpackage.app-path")?.takeIf { it.isNotBlank() }
+            ?: ProcessHandle.current().info().command().orElse(null)?.takeIf { it.isNotBlank() }
+            ?: return null
+
+        val exeFile = File(candidatePath)
+        val nameLower = exeFile.name.lowercase()
+        if (!nameLower.endsWith(".exe") || nameLower == "java.exe" || nameLower == "javaw.exe") {
+            return null
+        }
+        if (!exeFile.isFile) return null
+
+        val installDir = exeFile.parentFile ?: return null
+        if (!File(installDir, "app").isDirectory) return null
+        return if (isDirectoryWritable(installDir)) exeFile else null
+    }
+
+    private fun isDirectoryWritable(dir: File): Boolean {
+        return try {
+            val probe = File.createTempFile(".wrb_write_test_", ".tmp", dir)
+            probe.delete()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun reportError(message: String) {
         _updateState.value = DesktopUpdateState.Error(
             message = stripLinksFromText(message),
@@ -456,12 +665,25 @@ class DesktopUpdateManager(
     private fun findPlatformAsset(assets: List<DesktopGithubAsset>): DesktopGithubAsset? {
         val os = System.getProperty("os.name").orEmpty().lowercase()
         return when {
-            os.contains("win") ->
-                assets.firstOrNull {
-                    it.name.contains("setup", ignoreCase = true) && it.name.endsWith(".exe", ignoreCase = true)
+            os.contains("win") -> {
+                val canSelfUpdate = detectWindowsInstallExecutable() != null
+                val zipAsset = if (canSelfUpdate) {
+                    assets.firstOrNull {
+                        it.name.endsWith(".zip", ignoreCase = true) &&
+                            (it.name.contains("win", ignoreCase = true) ||
+                                it.name.contains("portable", ignoreCase = true))
+                    } ?: assets.firstOrNull { it.name.endsWith(".zip", ignoreCase = true) }
+                } else {
+                    null
                 }
+                zipAsset
+                    ?: assets.firstOrNull {
+                        it.name.contains("setup", ignoreCase = true) &&
+                            it.name.endsWith(".exe", ignoreCase = true)
+                    }
                     ?: assets.firstOrNull { it.name.endsWith(".exe", ignoreCase = true) }
                     ?: assets.firstOrNull { it.name.endsWith(".msi", ignoreCase = true) }
+            }
             os.contains("mac") ->
                 assets.firstOrNull { it.name.endsWith(".dmg", ignoreCase = true) }
             else ->

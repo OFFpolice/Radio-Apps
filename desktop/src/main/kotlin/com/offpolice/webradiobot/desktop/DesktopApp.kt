@@ -118,6 +118,7 @@ import com.offpolice.webradiobot.player.EqualizerPreset
 import com.offpolice.webradiobot.shared.RadioBrowserEndpoints
 import com.offpolice.webradiobot.shared.SharedLanguageSetting
 import com.offpolice.webradiobot.shared.SharedLegalDocType
+import kotlin.system.exitProcess
 import com.offpolice.webradiobot.shared.SharedLoc
 import com.offpolice.webradiobot.shared.SharedPlaybackState
 import com.offpolice.webradiobot.shared.SharedStation
@@ -534,11 +535,16 @@ fun DesktopApp(
                     },
                     onCancelDownload = { updateManager.cancelDownload() },
                     onInstall = { ready ->
-                        val launched = updateManager.launchInstaller(ready.installerFile)
+                        val launched = if (ready.isSelfUpdate && ready.extractedAppDir != null) {
+                            updateManager.launchSelfUpdate(ready.extractedAppDir)
+                        } else {
+                            updateManager.launchInstaller(ready.installerFile)
+                        }
                         if (launched) {
                             onClose()
+                            exitProcess(0)
                         } else {
-                            updateManager.reportError("Failed to launch installer")
+                            updateManager.reportError("Failed to launch update")
                         }
                     }
                 )

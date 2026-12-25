@@ -222,7 +222,7 @@ jobs:
           echo "title=$TITLE" >> "$GITHUB_OUTPUT"
           echo "Building Windows EXE tag=$TAG versionName=$CLEAN_VER"
 
-      - name: Build Windows EXE Installer
+      - name: Build Windows EXE Installer & Self-Update ZIP
         shell: bash
         env:
           TAG: ${{ steps.release_info.outputs.tag }}
@@ -233,7 +233,7 @@ jobs:
             gradle wrapper --gradle-version 9.3.1
           fi
           chmod +x gradlew
-          ./gradlew :desktop:packageExe --stacktrace -PversionName="$VER"
+          ./gradlew :desktop:createDistributable :desktop:packageExe --stacktrace -PversionName="$VER"
 
           EXE_FILE=$(find desktop/build/compose/binaries -type f -name "*.exe" | head -n 1 || true)
           if [ -z "$EXE_FILE" ]; then
@@ -243,9 +243,31 @@ jobs:
           fi
           OUT_EXE="webradiobot-${TAG}-windows-x64.exe"
           cp -f "$EXE_FILE" "$OUT_EXE"
-          ls -lh "$OUT_EXE"
 
-      - name: Upload Windows EXE to GitHub Release
+          APP_DIR="desktop/build/compose/binaries/main/app/WebRadioBot"
+          if [ ! -d "$APP_DIR" ]; then
+            echo "Error: App distributable directory not found at $APP_DIR"
+            find desktop/build/compose/binaries -maxdepth 4 2>/dev/null || true
+            exit 1
+          fi
+          OUT_ZIP="webradiobot-${TAG}-windows-x64.zip"
+          python3 - "$APP_DIR" "$OUT_ZIP" <<'PY'
+          import os, sys, zipfile
+
+          app_dir, out_zip = sys.argv[1], sys.argv[2]
+          parent_dir = os.path.dirname(os.path.abspath(app_dir))
+          with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+              for root, _, files in os.walk(app_dir):
+                  for name in files:
+                      full_path = os.path.join(root, name)
+                      rel_path = os.path.relpath(full_path, parent_dir).replace(os.sep, "/")
+                      zf.write(full_path, rel_path)
+          print(f"Created {out_zip}")
+          PY
+
+          ls -lh "$OUT_EXE" "$OUT_ZIP"
+
+      - name: Upload Windows Assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_info.outputs.tag }}
@@ -253,14 +275,17 @@ jobs:
           draft: false
           prerelease: false
           generate_release_notes: true
-          files: webradiobot-${{ steps.release_info.outputs.tag }}-windows-x64.exe
+          files: |
+            webradiobot-${{ steps.release_info.outputs.tag }}-windows-x64.exe
+            webradiobot-${{ steps.release_info.outputs.tag }}-windows-x64.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upload Windows EXE Artifact
+      - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: webradiobot-${{ steps.release_info.outputs.tag }}-windows-exe
-          path: webradiobot-${{ steps.release_info.outputs.tag }}-windows-x64.exe
+          name: webradiobot-${{ steps.release_info.outputs.tag }}-windows
+          path: |
+            webradiobot-${{ steps.release_info.outputs.tag }}-windows-x64.exe
+            webradiobot-${{ steps.release_info.outputs.tag }}-windows-x64.zip
           retention-days: 30
-

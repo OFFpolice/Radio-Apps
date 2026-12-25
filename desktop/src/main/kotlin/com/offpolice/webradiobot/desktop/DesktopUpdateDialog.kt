@@ -348,6 +348,14 @@ fun DesktopUpdateDialog(
                         }
                     }
 
+                    if (updateState.isSelfUpdate) {
+                        Text(
+                            text = SharedLoc.get(lang, "instant_update_hint"),
+                            fontSize = 12.sp,
+                            color = TextSecondary
+                        )
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -369,7 +377,10 @@ fun DesktopUpdateDialog(
                             modifier = Modifier.weight(1f).height(44.dp)
                         ) {
                             Text(
-                                text = SharedLoc.get(lang, "install_update"),
+                                text = SharedLoc.get(
+                                    lang,
+                                    if (updateState.isSelfUpdate) "restart_and_update" else "install_update"
+                                ),
                                 fontWeight = FontWeight.Bold
                             )
                         }
