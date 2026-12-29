@@ -32,6 +32,7 @@ profileinstaller = "1.4.1"
 composeMultiplatform = "1.9.3"
 jlayer = "1.0.1"
 vlcj = "4.8.3"
+jna = "5.14.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -74,6 +75,8 @@ roborazzi-junit-rule = { group = "io.github.takahirom.roborazzi", name = "robora
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 jlayer = { group = "javazoom", name = "jlayer", version.ref = "jlayer" }
 vlcj = { group = "uk.co.caprica", name = "vlcj", version.ref = "vlcj" }
+jna-jpms = { group = "net.java.dev.jna", name = "jna-jpms", version.ref = "jna" }
+jna-platform-jpms = { group = "net.java.dev.jna", name = "jna-platform-jpms", version.ref = "jna" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

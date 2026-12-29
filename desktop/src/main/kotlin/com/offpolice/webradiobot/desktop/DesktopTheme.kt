@@ -1,11 +1,15 @@
 package com.offpolice.webradiobot.desktop
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.offpolice.webradiobot.shared.SharedThemeSetting
@@ -111,7 +115,27 @@ fun WebRadioDesktopTheme(
         SharedThemeSetting.LIGHT -> false
         SharedThemeSetting.SYSTEM -> systemPrefersDark
     }
-    val colors = if (useDark) DarkDesktopColors else LightDesktopColors
+    val targetColors = if (useDark) DarkDesktopColors else LightDesktopColors
+    val animationsEnabled = remember { DesktopWindowEffects.areSystemAnimationsEnabled() }
+    val animSpec = remember(animationsEnabled) { tween<Color>(if (animationsEnabled) 220 else 0) }
+    val bg by animateColorAsState(targetColors.bg, animationSpec = animSpec)
+    val cardBg by animateColorAsState(targetColors.cardBg, animationSpec = animSpec)
+    val searchBg by animateColorAsState(targetColors.searchBg, animationSpec = animSpec)
+    val activeCardBg by animateColorAsState(targetColors.activeCardBg, animationSpec = animSpec)
+    val textPrimary by animateColorAsState(targetColors.textPrimary, animationSpec = animSpec)
+    val textSecondary by animateColorAsState(targetColors.textSecondary, animationSpec = animSpec)
+    val textMuted by animateColorAsState(targetColors.textMuted, animationSpec = animSpec)
+    val divider by animateColorAsState(targetColors.divider, animationSpec = animSpec)
+    val colors = DesktopThemeColors(
+        bg = bg,
+        cardBg = cardBg,
+        searchBg = searchBg,
+        activeCardBg = activeCardBg,
+        textPrimary = textPrimary,
+        textSecondary = textSecondary,
+        textMuted = textMuted,
+        divider = divider
+    )
     val m3Scheme = if (useDark) {
         darkColorScheme(
             primary = PrimaryPink,

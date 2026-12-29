@@ -1,6 +1,7 @@
 package com.offpolice.webradiobot.desktop
 
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -54,6 +55,9 @@ fun main() = application {
         transparent = true
     ) {
         window.minimumSize = Dimension(860, 580)
+        LaunchedEffect(window) {
+            DesktopWindowEffects.enableNativeAnimations(window)
+        }
         DesktopApp(
             windowScope = this,
             appIcon = appIconBitmap,

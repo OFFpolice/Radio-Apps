@@ -74,6 +74,8 @@ dependencies {
     implementation(libs.moshi.kotlin)
     implementation(libs.jlayer)
     implementation(libs.vlcj)
+    implementation(libs.jna.jpms)
+    implementation(libs.jna.platform.jpms)
 }
 
 compose.desktop {

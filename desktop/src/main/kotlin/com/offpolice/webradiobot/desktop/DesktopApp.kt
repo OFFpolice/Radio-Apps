@@ -1,16 +1,23 @@
 package com.offpolice.webradiobot.desktop
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -274,8 +281,16 @@ fun DesktopApp(
         }
     }
 
+    val systemAnimationsEnabled = remember { DesktopWindowEffects.areSystemAnimationsEnabled() }
+
     WebRadioDesktopTheme(themeSetting = themeSetting) {
-        val windowCornerRadius = if (!isMaximized) 14.dp else 0.dp
+        val windowCornerRadius by animateDpAsState(
+            targetValue = if (!isMaximized) 14.dp else 0.dp,
+            animationSpec = tween(
+                durationMillis = if (systemAnimationsEnabled) 180 else 0,
+                easing = FastOutSlowInEasing
+            )
+        )
         val windowShape = RoundedCornerShape(windowCornerRadius)
         val windowBorderModifier = if (!isMaximized) {
             Modifier.border(1.dp, DividerColor, windowShape)
@@ -322,69 +337,93 @@ fun DesktopApp(
                             .background(DividerColor)
                     )
 
-                    // Main Content Panel
+                    // Main Content Panel with smooth directional transition
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        when (activeTab) {
-                            DesktopTab.RADIO -> {
-                                RadioListScreen(
-                                    query = searchQuery,
-                                    onQueryChange = { searchQuery = it },
-                                    stations = stations,
-                                    favoriteKeys = favoriteKeys,
-                                    currentStationKey = currentStation?.stableKey,
-                                    playbackState = playbackState,
-                                    isLoading = isLoading,
-                                    loadError = loadError,
-                                    offset = currentOffset,
-                                    hasNextPage = hasNextPage,
-                                    lang = languageSetting,
-                                    onPlay = {
-                                        player.play(it)
-                                        persist()
-                                    },
-                                    onToggleFavorite = toggleFavorite,
-                                    onRefresh = { loadStations(searchQuery, currentOffset) },
-                                    onPrevPage = {
-                                        val prev = (currentOffset - RadioBrowserEndpoints.PAGE_SIZE).coerceAtLeast(0)
-                                        loadStations(searchQuery, prev)
-                                    },
-                                    onNextPage = {
-                                        loadStations(searchQuery, currentOffset + RadioBrowserEndpoints.PAGE_SIZE)
-                                    }
-                                )
-                            }
-
-                            DesktopTab.FAVORITES -> {
-                                FavoritesScreen(
-                                    favorites = favorites,
-                                    currentStationKey = currentStation?.stableKey,
-                                    playbackState = playbackState,
-                                    lang = languageSetting,
-                                    onPlay = {
-                                        player.play(it)
-                                        persist()
-                                    },
-                                    onToggleFavorite = toggleFavorite
-                                )
-                            }
-
-                            DesktopTab.SETTINGS -> {
-                                SettingsScreen(
-                                    themeSetting = themeSetting,
-                                    languageSetting = languageSetting,
-                                    updateState = updateState,
-                                    onThemeChange = {
-                                        themeSetting = it
-                                        persist()
-                                    },
-                                    onOpenLanguageDialog = { showLanguageDialog = true },
-                                    onCheckUpdates = {
-                                        scope.launch {
-                                            updateManager.checkForUpdates(isManualCheck = true)
+                        AnimatedContent(
+                            targetState = activeTab,
+                            transitionSpec = {
+                                val enterMs = if (systemAnimationsEnabled) 220 else 0
+                                val exitMs = if (systemAnimationsEnabled) 150 else 0
+                                val movingDown = targetState.ordinal >= initialState.ordinal
+                                if (!systemAnimationsEnabled) {
+                                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                                } else {
+                                    (fadeIn(tween(enterMs, easing = FastOutSlowInEasing)) +
+                                        slideInVertically(tween(enterMs, easing = FastOutSlowInEasing)) { h ->
+                                            if (movingDown) (h / 18).coerceAtMost(28)
+                                            else -(h / 18).coerceAtMost(28)
+                                        }) togetherWith
+                                        (fadeOut(tween(exitMs, easing = FastOutSlowInEasing)) +
+                                            slideOutVertically(tween(exitMs, easing = FastOutSlowInEasing)) { h ->
+                                                if (movingDown) -(h / 24).coerceAtMost(18)
+                                                else (h / 24).coerceAtMost(18)
+                                            })
+                                }
+                            },
+                            label = "desktop_tab_transition"
+                        ) { tab ->
+                            when (tab) {
+                                DesktopTab.RADIO -> {
+                                    RadioListScreen(
+                                        query = searchQuery,
+                                        onQueryChange = { searchQuery = it },
+                                        stations = stations,
+                                        favoriteKeys = favoriteKeys,
+                                        currentStationKey = currentStation?.stableKey,
+                                        playbackState = playbackState,
+                                        isLoading = isLoading,
+                                        loadError = loadError,
+                                        offset = currentOffset,
+                                        hasNextPage = hasNextPage,
+                                        lang = languageSetting,
+                                        onPlay = {
+                                            player.play(it)
+                                            persist()
+                                        },
+                                        onToggleFavorite = toggleFavorite,
+                                        onRefresh = { loadStations(searchQuery, currentOffset) },
+                                        onPrevPage = {
+                                            val prev = (currentOffset - RadioBrowserEndpoints.PAGE_SIZE).coerceAtLeast(0)
+                                            loadStations(searchQuery, prev)
+                                        },
+                                        onNextPage = {
+                                            loadStations(searchQuery, currentOffset + RadioBrowserEndpoints.PAGE_SIZE)
                                         }
-                                    },
-                                    onOpenLegal = { legalDocToShow = it }
-                                )
+                                    )
+                                }
+
+                                DesktopTab.FAVORITES -> {
+                                    FavoritesScreen(
+                                        favorites = favorites,
+                                        currentStationKey = currentStation?.stableKey,
+                                        playbackState = playbackState,
+                                        lang = languageSetting,
+                                        onPlay = {
+                                            player.play(it)
+                                            persist()
+                                        },
+                                        onToggleFavorite = toggleFavorite
+                                    )
+                                }
+
+                                DesktopTab.SETTINGS -> {
+                                    SettingsScreen(
+                                        themeSetting = themeSetting,
+                                        languageSetting = languageSetting,
+                                        updateState = updateState,
+                                        onThemeChange = {
+                                            themeSetting = it
+                                            persist()
+                                        },
+                                        onOpenLanguageDialog = { showLanguageDialog = true },
+                                        onCheckUpdates = {
+                                            scope.launch {
+                                                updateManager.checkForUpdates(isManualCheck = true)
+                                            }
+                                        },
+                                        onOpenLegal = { legalDocToShow = it }
+                                    )
+                                }
                             }
                         }
                     }
@@ -424,8 +463,10 @@ fun DesktopApp(
             // Full-Screen Player Overlay
             androidx.compose.animation.AnimatedVisibility(
                 visible = showFullPlayer,
-                enter = fadeIn() + slideInVertically { it / 6 },
-                exit = fadeOut() + slideOutVertically { it / 6 }
+                enter = fadeIn(tween(if (systemAnimationsEnabled) 220 else 0, easing = FastOutSlowInEasing)) +
+                    slideInVertically(tween(if (systemAnimationsEnabled) 260 else 0, easing = FastOutSlowInEasing)) { it / 6 },
+                exit = fadeOut(tween(if (systemAnimationsEnabled) 180 else 0, easing = FastOutSlowInEasing)) +
+                    slideOutVertically(tween(if (systemAnimationsEnabled) 220 else 0, easing = FastOutSlowInEasing)) { it / 6 }
             ) {
                 DesktopFullScreenPlayer(
                     station = currentStation,
@@ -647,13 +688,21 @@ private fun WindowCaptionButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val bgColor by animateColorAsState(
+        targetValue = if (isHovered) hoverBackground else Color.Transparent,
+        animationSpec = tween(durationMillis = 120)
+    )
+    val tintColor by animateColorAsState(
+        targetValue = if (isHovered) hoverTint else TextSecondary,
+        animationSpec = tween(durationMillis = 120)
+    )
 
     Box(
         modifier = Modifier
             .width(46.dp)
             .fillMaxHeight()
             .hoverable(interactionSource)
-            .background(if (isHovered) hoverBackground else Color.Transparent)
+            .background(bgColor)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -664,7 +713,7 @@ private fun WindowCaptionButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (isHovered) hoverTint else TextSecondary,
+            tint = tintColor,
             modifier = Modifier.size(iconSize)
         )
     }
@@ -819,11 +868,31 @@ private fun SidebarItem(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            selected -> ActiveCardBg
+            isHovered -> TextPrimary.copy(alpha = 0.05f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 160)
+    )
+    val iconColor by animateColorAsState(
+        targetValue = if (selected) PrimaryPink else TextSecondary,
+        animationSpec = tween(durationMillis = 160)
+    )
+    val labelColor by animateColorAsState(
+        targetValue = if (selected) PrimaryPink else TextPrimary,
+        animationSpec = tween(durationMillis = 160)
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) ActiveCardBg else Color.Transparent)
+            .hoverable(interactionSource)
+            .background(bgColor)
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -831,7 +900,7 @@ private fun SidebarItem(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = if (selected) PrimaryPink else TextSecondary,
+            tint = iconColor,
             modifier = Modifier.size(20.dp)
         )
         Spacer(Modifier.width(12.dp))
@@ -839,7 +908,7 @@ private fun SidebarItem(
             text = label,
             fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) PrimaryPink else TextPrimary,
+            color = labelColor,
             modifier = Modifier.weight(1f)
         )
     }
@@ -867,7 +936,7 @@ private fun RadioListScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 18.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
@@ -976,7 +1045,7 @@ private fun RadioListScreen(
                 else -> {
                     LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(bottom = 12.dp)
+                        contentPadding = PaddingValues(bottom = 18.dp)
                     ) {
                         items(stations, key = { it.stableKey }) { station ->
                             StationRowCard(
@@ -1051,7 +1120,7 @@ private fun FavoritesScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 18.dp),
+            .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
@@ -1060,14 +1129,14 @@ private fun FavoritesScreen(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            Text(
-                SharedLoc.get(lang, "tab_favorites"),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = TextPrimary
-            )
-            Spacer(Modifier.height(14.dp))
             if (favorites.isEmpty()) {
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    SharedLoc.get(lang, "tab_favorites"),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary
+                )
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
@@ -1081,7 +1150,20 @@ private fun FavoritesScreen(
                     }
                 }
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(top = 18.dp, bottom = 18.dp)
+                ) {
+                    item(key = "favorites_header") {
+                        Text(
+                            SharedLoc.get(lang, "tab_favorites"),
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary,
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                    }
                     items(favorites, key = { it.stableKey }) { station ->
                         StationRowCard(
                             station = station,
@@ -1110,14 +1192,41 @@ private fun StationRowCard(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val cardBgColor by animateColorAsState(
+        targetValue = when {
+            isActive -> ActiveCardBg
+            isHovered -> SearchBg.copy(alpha = 0.45f)
+            else -> CardBg
+        },
+        animationSpec = tween(durationMillis = 160)
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isActive) PrimaryPink.copy(alpha = 0.4f) else TextPrimary.copy(alpha = 0.05f),
+        animationSpec = tween(durationMillis = 180)
+    )
+    val titleColor by animateColorAsState(
+        targetValue = if (isActive) PrimaryPink else TextPrimary,
+        animationSpec = tween(durationMillis = 180)
+    )
+    val favScale by animateFloatAsState(
+        targetValue = if (isFavorite) 1.08f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        )
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(if (isActive) ActiveCardBg else CardBg)
+            .hoverable(interactionSource)
+            .background(cardBgColor)
             .border(
                 width = 1.dp,
-                color = if (isActive) PrimaryPink.copy(alpha = 0.4f) else TextPrimary.copy(alpha = 0.05f),
+                color = borderColor,
                 shape = RoundedCornerShape(14.dp)
             )
             .clickable(onClick = onClick)
@@ -1132,7 +1241,7 @@ private fun StationRowCard(
                     text = station.name,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isActive) PrimaryPink else TextPrimary,
+                    color = titleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -1160,7 +1269,12 @@ private fun StationRowCard(
                 imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
                 contentDescription = SharedLoc.get(lang, if (isFavorite) "remove_favorite" else "add_favorite"),
                 tint = if (isFavorite) PrimaryPink else TextMuted,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer {
+                        scaleX = favScale
+                        scaleY = favScale
+                    }
             )
         }
     }
@@ -1555,8 +1669,12 @@ private fun DesktopPlayerBar(
             .fillMaxWidth()
             .height(82.dp)
             .background(CardBg)
-            .border(1.dp, DividerColor)
     ) {
+        HorizontalDivider(
+            color = DividerColor,
+            thickness = 1.dp,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
         if (playbackState == SharedPlaybackState.PLAYING) {
             DesktopSpectrumVisualizer(
                 isPlaying = true,
