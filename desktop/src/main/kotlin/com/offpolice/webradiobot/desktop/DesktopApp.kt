@@ -106,6 +106,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -286,9 +287,9 @@ fun DesktopApp(
 
     WebRadioDesktopTheme(themeSetting = themeSetting) {
         val windowCornerRadius by animateDpAsState(
-            targetValue = if (!isMaximized) 14.dp else 0.dp,
+            targetValue = if (!isMaximized) 12.dp else 0.dp,
             animationSpec = tween(
-                durationMillis = if (systemAnimationsEnabled) 180 else 0,
+                durationMillis = if (systemAnimationsEnabled) 140 else 0,
                 easing = FastOutSlowInEasing
             )
         )
@@ -338,8 +339,8 @@ fun DesktopApp(
                             .background(DividerColor)
                     )
 
-                    // Main Content Panel with smooth directional transition
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    // Main Content Panel with smooth clipped directional transition
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
                         AnimatedContent(
                             targetState = activeTab,
                             transitionSpec = {

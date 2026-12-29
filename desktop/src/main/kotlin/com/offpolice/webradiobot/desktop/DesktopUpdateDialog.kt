@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -79,7 +82,7 @@ fun DesktopUpdateDialog(
     ) {
         Column(
             modifier = Modifier
-                .width(460.dp)
+                .width(500.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(CardBg)
                 .border(1.dp, TextPrimary.copy(alpha = 0.1f), RoundedCornerShape(22.dp))
@@ -189,14 +192,24 @@ fun DesktopUpdateDialog(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedButton(
                             onClick = onDismiss,
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f).height(44.dp)
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(0.75f).heightIn(min = 44.dp)
                         ) {
-                            Text(SharedLoc.get(lang, "update_later"), color = TextSecondary)
+                            Text(
+                                text = SharedLoc.get(lang, "update_later"),
+                                color = TextSecondary,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
                         }
                         if (updateState.installerAsset != null) {
                             Button(
@@ -208,7 +221,8 @@ fun DesktopUpdateDialog(
                                     contentColor = Color.White
                                 ),
                                 shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f).height(44.dp)
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                modifier = Modifier.weight(1.25f).heightIn(min = 44.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.CloudDownload,
@@ -218,7 +232,12 @@ fun DesktopUpdateDialog(
                                 Spacer(Modifier.width(7.dp))
                                 Text(
                                     text = SharedLoc.get(lang, "update_now"),
-                                    fontWeight = FontWeight.Bold
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
                                 )
                             }
                         }
@@ -358,14 +377,24 @@ fun DesktopUpdateDialog(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedButton(
                             onClick = onDismiss,
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f).height(44.dp)
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(0.68f).heightIn(min = 44.dp)
                         ) {
-                            Text(SharedLoc.get(lang, "update_later"), color = TextSecondary)
+                            Text(
+                                text = SharedLoc.get(lang, "update_later"),
+                                color = TextSecondary,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
                         }
                         Button(
                             onClick = { onInstall(updateState) },
@@ -374,14 +403,20 @@ fun DesktopUpdateDialog(
                                 contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f).height(44.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1.32f).heightIn(min = 44.dp)
                         ) {
                             Text(
                                 text = SharedLoc.get(
                                     lang,
                                     if (updateState.isSelfUpdate) "restart_and_update" else "install_update"
                                 ),
-                                fontWeight = FontWeight.Bold
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }

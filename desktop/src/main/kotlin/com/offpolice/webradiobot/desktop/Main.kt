@@ -14,10 +14,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPlacement
@@ -59,14 +61,17 @@ fun main() = application {
     val systemAnimationsEnabled = remember { DesktopWindowEffects.areSystemAnimationsEnabled() }
 
     val windowAlpha = remember { Animatable(if (systemAnimationsEnabled) 0f else 1f) }
-    val windowScale = remember { Animatable(if (systemAnimationsEnabled) 0.95f else 1f) }
-    val windowOffsetY = remember { Animatable(if (systemAnimationsEnabled) 18f else 0f) }
+    val windowScale = remember { Animatable(if (systemAnimationsEnabled) 0.97f else 1f) }
+    val windowOffsetY = remember { Animatable(if (systemAnimationsEnabled) 14f else 0f) }
+    var transformOrigin by remember { mutableStateOf(TransformOrigin.Center) }
 
     var isClosing by remember { mutableStateOf(false) }
     var isMinimizing by remember { mutableStateOf(false) }
     var isTogglingMaximize by remember { mutableStateOf(false) }
+    var windowRef by remember { mutableStateOf<ComposeWindow?>(null) }
 
-    suspend fun animateShow(fromOffsetY: Float, fromScale: Float) {
+    suspend fun animateOpen() {
+        transformOrigin = TransformOrigin.Center
         if (!systemAnimationsEnabled) {
             windowAlpha.snapTo(1f)
             windowScale.snapTo(1f)
@@ -74,12 +79,30 @@ fun main() = application {
             return
         }
         windowAlpha.snapTo(0f)
-        windowScale.snapTo(fromScale)
-        windowOffsetY.snapTo(fromOffsetY)
+        windowScale.snapTo(0.97f)
+        windowOffsetY.snapTo(14f)
         coroutineScope {
-            launch { windowAlpha.animateTo(1f, tween(210, easing = FastOutSlowInEasing)) }
-            launch { windowScale.animateTo(1f, tween(230, easing = FastOutSlowInEasing)) }
-            launch { windowOffsetY.animateTo(0f, tween(230, easing = FastOutSlowInEasing)) }
+            launch { windowAlpha.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+            launch { windowScale.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
+            launch { windowOffsetY.animateTo(0f, tween(220, easing = FastOutSlowInEasing)) }
+        }
+    }
+
+    suspend fun animateRestoreFromTaskbar(offsetPx: Float) {
+        transformOrigin = TransformOrigin(0.5f, 1f)
+        if (!systemAnimationsEnabled) {
+            windowAlpha.snapTo(1f)
+            windowScale.snapTo(1f)
+            windowOffsetY.snapTo(0f)
+            return
+        }
+        windowAlpha.snapTo(0f)
+        windowScale.snapTo(0.96f)
+        windowOffsetY.snapTo(offsetPx)
+        coroutineScope {
+            launch { windowAlpha.animateTo(1f, tween(190, easing = FastOutSlowInEasing)) }
+            launch { windowScale.animateTo(1f, tween(220, easing = FastOutSlowInEasing)) }
+            launch { windowOffsetY.animateTo(0f, tween(220, easing = FastOutSlowInEasing)) }
         }
     }
 
@@ -97,31 +120,15 @@ fun main() = application {
                 handleCloseImmediate()
             } else {
                 animScope.launch {
-                    coroutineScope {
-                        launch { windowAlpha.animateTo(0f, tween(140, easing = FastOutLinearInEasing)) }
-                        launch { windowScale.animateTo(0.94f, tween(140, easing = FastOutLinearInEasing)) }
-                        launch { windowOffsetY.animateTo(14f, tween(140, easing = FastOutLinearInEasing)) }
+                    try {
+                        transformOrigin = TransformOrigin.Center
+                        coroutineScope {
+                            launch { windowAlpha.animateTo(0f, tween(130, easing = FastOutLinearInEasing)) }
+                            launch { windowScale.animateTo(0.96f, tween(130, easing = FastOutLinearInEasing)) }
+                        }
+                    } finally {
+                        handleCloseImmediate()
                     }
-                    handleCloseImmediate()
-                }
-            }
-        }
-    }
-
-    val handleMinimize: () -> Unit = {
-        if (!isMinimizing && !isClosing) {
-            if (!systemAnimationsEnabled) {
-                windowState.isMinimized = true
-            } else {
-                isMinimizing = true
-                animScope.launch {
-                    coroutineScope {
-                        launch { windowAlpha.animateTo(0f, tween(160, easing = FastOutLinearInEasing)) }
-                        launch { windowScale.animateTo(0.90f, tween(160, easing = FastOutLinearInEasing)) }
-                        launch { windowOffsetY.animateTo(48f, tween(160, easing = FastOutLinearInEasing)) }
-                    }
-                    windowState.isMinimized = true
-                    isMinimizing = false
                 }
             }
         }
@@ -134,21 +141,34 @@ fun main() = application {
             } else {
                 WindowPlacement.Maximized
             }
+            windowRef?.let { w ->
+                if (targetPlacement == WindowPlacement.Maximized) {
+                    DesktopWindowEffects.applyMaximizedWorkArea(w)
+                }
+            }
             if (!systemAnimationsEnabled) {
                 windowState.placement = targetPlacement
             } else {
                 isTogglingMaximize = true
                 animScope.launch {
-                    coroutineScope {
-                        launch { windowAlpha.animateTo(0.86f, tween(70, easing = FastOutLinearInEasing)) }
-                        launch { windowScale.animateTo(0.972f, tween(70, easing = FastOutLinearInEasing)) }
+                    try {
+                        // Subtle opacity dip avoids shrunken gaps around maximized screen edges.
+                        windowScale.snapTo(1f)
+                        windowOffsetY.snapTo(0f)
+                        windowAlpha.animateTo(0.88f, tween(65, easing = FastOutLinearInEasing))
+                        windowRef?.let { w ->
+                            if (targetPlacement == WindowPlacement.Maximized) {
+                                DesktopWindowEffects.applyMaximizedWorkArea(w)
+                            }
+                        }
+                        windowState.placement = targetPlacement
+                        windowAlpha.animateTo(1f, tween(160, easing = FastOutSlowInEasing))
+                    } finally {
+                        windowAlpha.snapTo(1f)
+                        windowScale.snapTo(1f)
+                        windowOffsetY.snapTo(0f)
+                        isTogglingMaximize = false
                     }
-                    windowState.placement = targetPlacement
-                    coroutineScope {
-                        launch { windowAlpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing)) }
-                        launch { windowScale.animateTo(1f, tween(190, easing = FastOutSlowInEasing)) }
-                    }
-                    isTogglingMaximize = false
                 }
             }
         }
@@ -163,17 +183,70 @@ fun main() = application {
         transparent = true
     ) {
         window.minimumSize = Dimension(860, 580)
+        val density = LocalDensity.current
+        val taskbarOffsetPx = remember(density) { with(density) { 32.dp.toPx() } }
+
+        val handleMinimize: () -> Unit = {
+            if (!isMinimizing && !isClosing) {
+                if (!systemAnimationsEnabled) {
+                    windowState.isMinimized = true
+                } else {
+                    isMinimizing = true
+                    animScope.launch {
+                        try {
+                            transformOrigin = TransformOrigin(0.5f, 1f)
+                            coroutineScope {
+                                launch { windowAlpha.animateTo(0f, tween(145, easing = FastOutLinearInEasing)) }
+                                launch { windowScale.animateTo(0.955f, tween(155, easing = FastOutLinearInEasing)) }
+                                launch { windowOffsetY.animateTo(taskbarOffsetPx, tween(155, easing = FastOutLinearInEasing)) }
+                            }
+                            windowState.isMinimized = true
+                        } finally {
+                            isMinimizing = false
+                        }
+                    }
+                }
+            }
+        }
 
         LaunchedEffect(window) {
+            windowRef = window
             DesktopWindowEffects.enableNativeAnimations(window)
-            animateShow(fromOffsetY = 18f, fromScale = 0.95f)
+            animateOpen()
+        }
+
+        // Guarantee window never stays stuck invisible after restore via taskbar / Alt+Tab / Win+D
+        LaunchedEffect(windowState.isMinimized) {
+            if (!windowState.isMinimized && !isClosing && !isMinimizing && !isTogglingMaximize) {
+                if (windowAlpha.value < 0.99f) {
+                    animateRestoreFromTaskbar(taskbarOffsetPx)
+                }
+            }
         }
 
         DisposableEffect(window) {
             val listener = object : WindowAdapter() {
                 override fun windowDeiconified(e: WindowEvent?) {
-                    animScope.launch {
-                        animateShow(fromOffsetY = 38f, fromScale = 0.92f)
+                    if (!isClosing) {
+                        animScope.launch {
+                            try {
+                                animateRestoreFromTaskbar(taskbarOffsetPx)
+                            } finally {
+                                windowAlpha.snapTo(1f)
+                                windowScale.snapTo(1f)
+                                windowOffsetY.snapTo(0f)
+                            }
+                        }
+                    }
+                }
+
+                override fun windowActivated(e: WindowEvent?) {
+                    if (!isClosing && !isMinimizing && !isTogglingMaximize && windowAlpha.value < 0.99f) {
+                        animScope.launch {
+                            windowAlpha.animateTo(1f, tween(120, easing = FastOutSlowInEasing))
+                            windowScale.snapTo(1f)
+                            windowOffsetY.snapTo(0f)
+                        }
                     }
                 }
             }
@@ -191,7 +264,7 @@ fun main() = application {
                     scaleX = windowScale.value
                     scaleY = windowScale.value
                     translationY = windowOffsetY.value
-                    transformOrigin = TransformOrigin.Center
+                    this.transformOrigin = transformOrigin
                 }
         ) {
             DesktopApp(

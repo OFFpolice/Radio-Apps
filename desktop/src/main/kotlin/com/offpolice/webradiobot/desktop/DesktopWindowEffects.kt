@@ -7,6 +7,9 @@ import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.win32.StdCallLibrary
 import com.sun.jna.win32.W32APIOptions
+import java.awt.Frame
+import java.awt.Rectangle
+import java.awt.Toolkit
 import java.awt.Window
 
 private interface DesktopDwmApi : StdCallLibrary {
@@ -109,6 +112,28 @@ object DesktopWindowEffects {
                     4
                 )
             }
+        }
+        applyMaximizedWorkArea(window)
+    }
+
+    /**
+     * Computes the usable screen work area (excluding the Windows taskbar) for the
+     * monitor currently hosting [window] and applies it as [Frame.setMaximizedBounds]
+     * so undecorated maximize fills the screen cleanly on any DPI/multi-monitor setup.
+     */
+    fun applyMaximizedWorkArea(window: Window) {
+        runCatching {
+            val frame = window as? Frame ?: return@runCatching
+            val gc = window.graphicsConfiguration ?: return@runCatching
+            val screenBounds = gc.bounds
+            val insets = Toolkit.getDefaultToolkit().getScreenInsets(gc)
+            val workArea = Rectangle(
+                screenBounds.x + insets.left,
+                screenBounds.y + insets.top,
+                (screenBounds.width - insets.left - insets.right).coerceAtLeast(100),
+                (screenBounds.height - insets.top - insets.bottom).coerceAtLeast(100)
+            )
+            frame.maximizedBounds = workArea
         }
     }
 }
