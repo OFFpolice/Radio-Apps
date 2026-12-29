@@ -24,7 +24,7 @@ private interface DesktopDwmApi : StdCallLibrary {
 
         const val DWMWA_TRANSITIONS_FORCEDISABLED = 3
         const val DWMWA_WINDOW_CORNER_PREFERENCE = 33
-        const val DWMWCP_ROUND = 2
+        const val DWMWCP_DONOTROUND = 1
     }
 }
 
@@ -105,7 +105,7 @@ object DesktopWindowEffects {
                 dwm.DwmSetWindowAttribute(
                     hwnd,
                     DesktopDwmApi.DWMWA_WINDOW_CORNER_PREFERENCE,
-                    IntByReference(DesktopDwmApi.DWMWCP_ROUND),
+                    IntByReference(DesktopDwmApi.DWMWCP_DONOTROUND),
                     4
                 )
             }

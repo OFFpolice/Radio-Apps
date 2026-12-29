@@ -144,6 +144,7 @@ fun DesktopApp(
     onMinimize: () -> Unit,
     onToggleMaximize: () -> Unit,
     onClose: () -> Unit,
+    onImmediateClose: () -> Unit = onClose,
     repository: DesktopRepository,
     player: DesktopAudioPlayer,
     updateManager: DesktopUpdateManager
@@ -582,7 +583,7 @@ fun DesktopApp(
                             updateManager.launchInstaller(ready.installerFile)
                         }
                         if (launched) {
-                            onClose()
+                            onImmediateClose()
                             exitProcess(0)
                         } else {
                             updateManager.reportError("Failed to launch update")
