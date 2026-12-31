@@ -61,24 +61,25 @@ fun main() = application {
         exitApplication()
     }
 
-    // Use our own fixed 38.dp Compose title bar on all platforms so its thickness never
-    // shifts when maximizing. On Windows, keep transparent = false (non-layered HWND) so
-    // native DWM rounded corners (DWMWCP_ROUND), shadow, and OS transitions work cleanly.
+    // On Windows, keep a real WS_OVERLAPPEDWINDOW (undecorated = false, transparent = false,
+    // resizable = true) so Windows DWM runs 100% genuine open/close/minimize/maximize/restore
+    // and Snap animations, while DesktopWindowEffects uses WM_NCCALCSIZE to replace the native
+    // caption bar with our fixed 38.dp Compose title bar and WM_NCHITTEST to block resizing
+    // when maximized. On non-Windows, use an undecorated transparent window.
     Window(
         onCloseRequest = handleClose,
         title = "WebRadioBot",
         icon = iconPainter,
         state = windowState,
-        undecorated = true,
+        undecorated = !isWindows,
         transparent = !isWindows,
-        resizable = !isMaximized
+        resizable = if (isWindows) true else !isMaximized
     ) {
         window.minimumSize = Dimension(860, 580)
 
         LaunchedEffect(window, useDarkChrome, isMaximized) {
             if (isWindows) {
-                // Reapply style & DWM flags because toggling isResizable resets Win32 bits.
-                DesktopWindowEffects.applyWindowEffects(window, useDarkChrome, isMaximized)
+                DesktopWindowEffects.installAndApply(window, useDarkChrome, isMaximized)
             }
         }
 
@@ -92,6 +93,9 @@ fun main() = application {
             window.addWindowStateListener(stateListener)
             onDispose {
                 window.removeWindowStateListener(stateListener)
+                if (isWindows) {
+                    DesktopWindowEffects.uninstall(window)
+                }
             }
         }
 
@@ -110,11 +114,10 @@ fun main() = application {
                     WindowPlacement.Maximized
                 }
                 if (isWindows) {
-                    val willMaximize = targetPlacement == WindowPlacement.Maximized
-                    if (willMaximize) {
-                        DesktopWindowEffects.applyMaximizedWorkArea(window)
-                    }
-                    DesktopWindowEffects.setMaximizedCornerState(window, willMaximize)
+                    DesktopWindowEffects.setMaximizedCornerState(
+                        window,
+                        targetPlacement == WindowPlacement.Maximized
+                    )
                 }
                 windowState.placement = targetPlacement
             },
