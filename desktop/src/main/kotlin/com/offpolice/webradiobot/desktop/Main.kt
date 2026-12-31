@@ -77,9 +77,11 @@ fun main() = application {
     ) {
         window.minimumSize = Dimension(860, 580)
 
+        var framelessActive by remember { mutableStateOf(false) }
+
         LaunchedEffect(window, useDarkChrome, isMaximized) {
             if (isWindows) {
-                DesktopWindowEffects.installAndApply(window, useDarkChrome, isMaximized)
+                framelessActive = DesktopWindowEffects.installAndApply(window, useDarkChrome, isMaximized)
             }
         }
 
@@ -103,7 +105,7 @@ fun main() = application {
             windowScope = this,
             appIcon = appIconBitmap,
             isMaximized = isMaximized,
-            showCustomTitleBar = true,
+            showCustomTitleBar = !isWindows || framelessActive,
             useNativeRoundedCorners = isWindows,
             onDarkThemeChange = { useDarkChrome = it },
             onMinimize = { windowState.isMinimized = true },

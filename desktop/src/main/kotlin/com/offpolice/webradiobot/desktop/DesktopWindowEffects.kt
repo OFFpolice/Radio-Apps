@@ -3,16 +3,15 @@ package com.offpolice.webradiobot.desktop
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.Structure
-import com.sun.jna.platform.win32.BaseTSD
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.win32.StdCallLibrary
-import com.sun.jna.win32.W32APIOptions
 import java.awt.Color
 import java.awt.Window
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 @Structure.FieldOrder("cxLeftWidth", "cxRightWidth", "cyTopHeight", "cyBottomHeight")
 internal class DwmMargins(
@@ -37,7 +36,7 @@ private interface DesktopDwmApi : StdCallLibrary {
 
     companion object {
         val INSTANCE: DesktopDwmApi? = runCatching {
-            Native.load("dwmapi", DesktopDwmApi::class.java, W32APIOptions.DEFAULT_OPTIONS)
+            Native.load("dwmapi", DesktopDwmApi::class.java)
         }.getOrNull()
 
         const val DWMWA_TRANSITIONS_FORCEDISABLED = 3
@@ -52,46 +51,41 @@ private interface DesktopDwmApi : StdCallLibrary {
     }
 }
 
-private interface DesktopComCtl32 : StdCallLibrary {
-    interface SubclassProc : StdCallLibrary.StdCallCallback {
+private interface DesktopUser32Subclass : StdCallLibrary {
+    interface WndProc : StdCallLibrary.StdCallCallback {
         fun callback(
             hwnd: WinDef.HWND,
             uMsg: Int,
             wParam: WinDef.WPARAM,
-            lParam: WinDef.LPARAM,
-            uIdSubclass: BaseTSD.ULONG_PTR,
-            dwRefData: BaseTSD.ULONG_PTR
+            lParam: WinDef.LPARAM
         ): WinDef.LRESULT
     }
 
-    fun SetWindowSubclass(
+    fun GetWindowLongPtrW(
         hwnd: WinDef.HWND,
-        pfnSubclass: SubclassProc,
-        uIdSubclass: BaseTSD.ULONG_PTR,
-        dwRefData: BaseTSD.ULONG_PTR
-    ): Boolean
+        nIndex: Int
+    ): Pointer?
 
-    fun RemoveWindowSubclass(
+    fun SetWindowLongPtrW(
         hwnd: WinDef.HWND,
-        pfnSubclass: SubclassProc,
-        uIdSubclass: BaseTSD.ULONG_PTR
-    ): Boolean
+        nIndex: Int,
+        dwNewLong: WndProc
+    ): Pointer?
 
-    fun DefSubclassProc(
+    fun SetWindowLongPtrW(
+        hwnd: WinDef.HWND,
+        nIndex: Int,
+        dwNewLong: Pointer
+    ): Pointer?
+
+    fun CallWindowProcW(
+        lpPrevWndFunc: Pointer,
         hwnd: WinDef.HWND,
         uMsg: Int,
         wParam: WinDef.WPARAM,
         lParam: WinDef.LPARAM
     ): WinDef.LRESULT
 
-    companion object {
-        val INSTANCE: DesktopComCtl32? = runCatching {
-            Native.load("comctl32", DesktopComCtl32::class.java, W32APIOptions.DEFAULT_OPTIONS)
-        }.getOrNull()
-    }
-}
-
-private interface DesktopUser32Extra : StdCallLibrary {
     fun SystemParametersInfoW(
         uiAction: Int,
         uiParam: Int,
@@ -104,29 +98,35 @@ private interface DesktopUser32Extra : StdCallLibrary {
     fun GetSystemMetricsForDpi(nIndex: Int, dpi: Int): Int
 
     companion object {
-        val INSTANCE: DesktopUser32Extra? = runCatching {
-            Native.load("user32", DesktopUser32Extra::class.java, W32APIOptions.DEFAULT_OPTIONS)
+        val INSTANCE: DesktopUser32Subclass? = runCatching {
+            Native.load("user32", DesktopUser32Subclass::class.java)
         }.getOrNull()
     }
 }
 
+private data class SubclassEntry(
+    val proc: DesktopUser32Subclass.WndProc,
+    val prevProc: Pointer
+)
+
 /**
- * Installs a safe comctl32 Win32 subclass (`WM_NCCALCSIZE` + `WM_NCHITTEST`) on a REAL
- * `WS_OVERLAPPEDWINDOW` (`undecorated = false, transparent = false`) on Windows 10/11.
+ * Replaces the native caption bar on a REAL `WS_OVERLAPPEDWINDOW` (`undecorated = false,
+ * transparent = false`) using universal `user32.dll` `SetWindowLongPtrW(GWLP_WNDPROC)` —
+ * requiring no ComCtl32 v6 manifest in `jpackage` builds.
  *
- * This gives the exact industry-standard architecture used by VS Code, Discord, Spotify,
- * and Electron:
+ * Result on Windows 10/11:
+ * - Only ONE title bar (our fixed 38.dp Compose title bar — zero thickness jump on maximize)
  * - 100% genuine native Windows DWM open/close/minimize/maximize/restore/Snap animations
- * - Our own fixed 38.dp Compose title bar with zero thickness jump on maximize
  * - Native Windows 11 rounded corners when windowed, crisp square corners when maximized
  * - Zero shifting DWM outer border ring (`DWMWA_COLOR_NONE`)
- * - Smooth native edge resizing when windowed, completely locked when maximized
+ * - Smooth edge resizing when windowed, completely blocked when maximized
  */
 object DesktopWindowEffects {
     val isWindows: Boolean by lazy {
         System.getProperty("os.name").orEmpty().lowercase().contains("win")
     }
 
+    private const val GWLP_WNDPROC = -4
     private const val SPI_GETCLIENTAREAANIMATION = 0x1042
 
     private const val WM_NCDESTROY = 0x0082
@@ -153,36 +153,37 @@ object DesktopWindowEffects {
     private const val SWP_NOACTIVATE = 0x0010
     private const val SWP_FRAMECHANGED = 0x0020
 
-    private val SUBCLASS_ID = BaseTSD.ULONG_PTR(0x57524201L)
-
     // Strong references prevent GC from collecting active native callback trampolines.
-    private val activeSubclasses = ConcurrentHashMap<Long, DesktopComCtl32.SubclassProc>()
+    private val activeSubclasses = ConcurrentHashMap<Long, SubclassEntry>()
 
     fun areSystemAnimationsEnabled(): Boolean {
         if (!isWindows) return true
         return runCatching {
-            val api = DesktopUser32Extra.INSTANCE ?: return@runCatching true
+            val api = DesktopUser32Subclass.INSTANCE ?: return@runCatching true
             val enabledRef = IntByReference(1)
             val ok = api.SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, enabledRef, 0)
             if (ok) enabledRef.value != 0 else true
         }.getOrDefault(true)
     }
 
-    fun installAndApply(window: Window, useDark: Boolean, isMaximized: Boolean) {
-        if (!isWindows) return
-        runCatching {
-            // Avoid white flash during initial DWM open/resize transitions.
+    /**
+     * Installs the `WM_NCCALCSIZE` / `WM_NCHITTEST` subclass if not yet installed and applies
+     * DWM theme, shadow, animation, and corner attributes.
+     *
+     * @return `true` if the native caption bar is suppressed by our active subclass (so
+     * callers know it is safe to show the single custom Compose title bar).
+     */
+    fun installAndApply(window: Window, useDark: Boolean, isMaximized: Boolean): Boolean {
+        if (!isWindows) return false
+        return runCatching {
             window.background = if (useDark) Color(0x1E, 0x1E, 0x1E) else Color(0xFF, 0xFF, 0xFF)
-            if (!window.isDisplayable) return@runCatching
+            if (!window.isDisplayable) return@runCatching false
 
-            val ptr = Native.getComponentPointer(window) ?: return@runCatching
+            val ptr = Native.getComponentPointer(window) ?: return@runCatching false
             val hwnd = WinDef.HWND(ptr)
             val key = Pointer.nativeValue(ptr)
 
-            installFramelessSubclassIfNeeded(hwnd, key)
-
-            // Ensure all standard overlapped window flags stay present so DWM always runs
-            // real open/close/minimize/maximize/restore transitions.
+            // Keep all standard overlapped window flags active so DWM runs real transitions.
             val currentStyle = User32.INSTANCE.GetWindowLong(hwnd, WinUser.GWL_STYLE)
             val requiredFlags = WinUser.WS_CAPTION or
                 WinUser.WS_THICKFRAME or
@@ -194,7 +195,9 @@ object DesktopWindowEffects {
                 User32.INSTANCE.SetWindowLong(hwnd, WinUser.GWL_STYLE, updatedStyle)
             }
 
-            // Force Windows to recompute the non-client frame via our WM_NCCALCSIZE handler.
+            val subclassActive = installSubclassIfNeeded(hwnd, key)
+
+            // Trigger immediate WM_NCCALCSIZE recalculation to remove the native title bar.
             User32.INSTANCE.SetWindowPos(
                 hwnd,
                 null,
@@ -225,7 +228,6 @@ object DesktopWindowEffects {
                     IntByReference(darkFlag),
                     4
                 )
-                // Suppress explicit outer DWM border ring so thickness never shifts on maximize.
                 dwm.DwmSetWindowAttribute(
                     hwnd,
                     DesktopDwmApi.DWMWA_BORDER_COLOR,
@@ -234,7 +236,8 @@ object DesktopWindowEffects {
                 )
                 applyCornerAndShadow(dwm, hwnd, isMaximized)
             }
-        }
+            subclassActive
+        }.getOrDefault(false)
     }
 
     fun setMaximizedCornerState(window: Window, isMaximized: Boolean) {
@@ -254,59 +257,52 @@ object DesktopWindowEffects {
             if (!window.isDisplayable) return@runCatching
             val ptr = Native.getComponentPointer(window) ?: return@runCatching
             val key = Pointer.nativeValue(ptr)
-            val proc = activeSubclasses.remove(key) ?: return@runCatching
-            DesktopComCtl32.INSTANCE?.RemoveWindowSubclass(WinDef.HWND(ptr), proc, SUBCLASS_ID)
+            val entry = activeSubclasses.remove(key) ?: return@runCatching
+            DesktopUser32Subclass.INSTANCE?.SetWindowLongPtrW(
+                WinDef.HWND(ptr),
+                GWLP_WNDPROC,
+                entry.prevProc
+            )
         }
     }
 
-    private fun installFramelessSubclassIfNeeded(hwnd: WinDef.HWND, key: Long) {
-        if (activeSubclasses.containsKey(key)) return
-        val comctl = DesktopComCtl32.INSTANCE ?: return
+    private fun installSubclassIfNeeded(hwnd: WinDef.HWND, key: Long): Boolean {
+        if (activeSubclasses.containsKey(key)) return true
+        val user32 = DesktopUser32Subclass.INSTANCE ?: return false
 
-        val proc = object : DesktopComCtl32.SubclassProc {
+        val prevProcHolder = AtomicReference<Pointer?>(user32.GetWindowLongPtrW(hwnd, GWLP_WNDPROC))
+        val proc = object : DesktopUser32Subclass.WndProc {
             override fun callback(
-                hWnd: WinDef.HWND,
+                hwnd: WinDef.HWND,
                 uMsg: Int,
                 wParam: WinDef.WPARAM,
-                lParam: WinDef.LPARAM,
-                uIdSubclass: BaseTSD.ULONG_PTR,
-                dwRefData: BaseTSD.ULONG_PTR
+                lParam: WinDef.LPARAM
             ): WinDef.LRESULT {
+                val prev = prevProcHolder.get() ?: return WinDef.LRESULT(0)
                 try {
                     when (uMsg) {
                         WM_NCCALCSIZE -> {
-                            if (wParam.toLong() != 0L && lParam.toLong() != 0L) {
-                                if (isWindowZoomed(hWnd)) {
-                                    // When maximized, Windows extends WS_OVERLAPPEDWINDOW past the
-                                    // monitor edges by the resize frame width. Inset rgrc[0] so
-                                    // our custom 38.dp title bar starts at exact y = 0 with zero
-                                    // clipping and zero taskbar overlap.
-                                    val rectPtr = Pointer(lParam.toLong())
-                                    val padded = getSystemMetricForWindow(hWnd, SM_CXPADDEDBORDER)
-                                    val frameX = getSystemMetricForWindow(hWnd, SM_CXSIZEFRAME) + padded
-                                    val frameY = getSystemMetricForWindow(hWnd, SM_CYSIZEFRAME) + padded
+                            // Suppress the entire native caption bar & frame borders while
+                            // preserving all WS_OVERLAPPEDWINDOW flags for real DWM animations.
+                            if (wParam.toLong() != 0L && lParam.toLong() != 0L && isWindowZoomed(hwnd)) {
+                                val rectPtr = Pointer(lParam.toLong())
+                                val padded = getSystemMetricForWindow(hwnd, SM_CXPADDEDBORDER)
+                                val frameX = getSystemMetricForWindow(hwnd, SM_CXSIZEFRAME) + padded
+                                val frameY = getSystemMetricForWindow(hwnd, SM_CYSIZEFRAME) + padded
 
-                                    val left = rectPtr.getInt(0)
-                                    val top = rectPtr.getInt(4)
-                                    val right = rectPtr.getInt(8)
-                                    val bottom = rectPtr.getInt(12)
-
-                                    rectPtr.setInt(0, left + frameX)
-                                    rectPtr.setInt(4, top + frameY)
-                                    rectPtr.setInt(8, right - frameX)
-                                    rectPtr.setInt(12, bottom - frameY)
-                                }
-                                return WinDef.LRESULT(0)
+                                rectPtr.setInt(0, rectPtr.getInt(0) + frameX)
+                                rectPtr.setInt(4, rectPtr.getInt(4) + frameY)
+                                rectPtr.setInt(8, rectPtr.getInt(8) - frameX)
+                                rectPtr.setInt(12, rectPtr.getInt(12) - frameY)
                             }
+                            return WinDef.LRESULT(0)
                         }
 
                         WM_NCHITTEST -> {
-                            val defaultHit = comctl.DefSubclassProc(hWnd, uMsg, wParam, lParam)
+                            val defaultHit = user32.CallWindowProcW(prev, hwnd, uMsg, wParam, lParam)
                             val hitCode = defaultHit.toLong().toInt()
-                            val zoomed = isWindowZoomed(hWnd)
 
-                            if (zoomed) {
-                                // Explicitly block all edge/corner mouse resizing when maximized.
+                            if (isWindowZoomed(hwnd)) {
                                 return if (hitCode in HTLEFT..HTBOTTOMRIGHT) {
                                     WinDef.LRESULT(HTCLIENT.toLong())
                                 } else {
@@ -314,21 +310,19 @@ object DesktopWindowEffects {
                                 }
                             }
 
-                            // When windowed, provide smooth native edge/corner resize hit-testing
-                            // matching the exact DPI-scaled Windows resize border thickness.
                             val lp = lParam.toLong()
                             val x = (lp and 0xFFFFL).toShort().toInt()
                             val y = ((lp ushr 16) and 0xFFFFL).toShort().toInt()
                             val rect = WinDef.RECT()
-                            if (User32.INSTANCE.GetWindowRect(hWnd, rect)) {
-                                val padded = getSystemMetricForWindow(hWnd, SM_CXPADDEDBORDER)
-                                val borderX = (getSystemMetricForWindow(hWnd, SM_CXSIZEFRAME) + padded).coerceAtLeast(6)
-                                val borderY = (getSystemMetricForWindow(hWnd, SM_CYSIZEFRAME) + padded).coerceAtLeast(6)
+                            if (User32.INSTANCE.GetWindowRect(hwnd, rect)) {
+                                val padded = getSystemMetricForWindow(hwnd, SM_CXPADDEDBORDER)
+                                val borderX = (getSystemMetricForWindow(hwnd, SM_CXSIZEFRAME) + padded).coerceAtLeast(6)
+                                val borderY = (getSystemMetricForWindow(hwnd, SM_CYSIZEFRAME) + padded).coerceAtLeast(6)
 
                                 val onLeft = x in rect.left until (rect.left + borderX)
-                                val onRight = x in (rect.right - borderX)..rect.right
+                                val onRight = x in (rect.right - borderX) until rect.right
                                 val onTop = y in rect.top until (rect.top + borderY)
-                                val onBottom = y in (rect.bottom - borderY)..rect.bottom
+                                val onBottom = y in (rect.bottom - borderY) until rect.bottom
 
                                 val resizeHit = when {
                                     onTop && onLeft -> HTTOPLEFT
@@ -349,36 +343,38 @@ object DesktopWindowEffects {
                         }
 
                         WM_NCDESTROY -> {
-                            val removed = activeSubclasses.remove(Pointer.nativeValue(hWnd.pointer))
+                            val removed = activeSubclasses.remove(Pointer.nativeValue(hwnd.pointer))
                             if (removed != null) {
-                                comctl.RemoveWindowSubclass(hWnd, removed, uIdSubclass)
+                                user32.SetWindowLongPtrW(hwnd, GWLP_WNDPROC, removed.prevProc)
                             }
-                            return comctl.DefSubclassProc(hWnd, uMsg, wParam, lParam)
+                            return user32.CallWindowProcW(prev, hwnd, uMsg, wParam, lParam)
                         }
                     }
                 } catch (_: Throwable) {
                     // Never allow an exception to escape a native Win32 callback.
                 }
-                return comctl.DefSubclassProc(hWnd, uMsg, wParam, lParam)
+                return user32.CallWindowProcW(prev, hwnd, uMsg, wParam, lParam)
             }
         }
 
-        if (comctl.SetWindowSubclass(hwnd, proc, SUBCLASS_ID, BaseTSD.ULONG_PTR(0))) {
-            activeSubclasses[key] = proc
-        }
+        val prevPtr = user32.SetWindowLongPtrW(hwnd, GWLP_WNDPROC, proc) ?: return false
+        if (Pointer.nativeValue(prevPtr) == 0L) return false
+        prevProcHolder.set(prevPtr)
+        activeSubclasses[key] = SubclassEntry(proc = proc, prevProc = prevPtr)
+        return true
     }
 
     private fun isWindowZoomed(hwnd: WinDef.HWND): Boolean {
-        return runCatching { DesktopUser32Extra.INSTANCE?.IsZoomed(hwnd) ?: false }.getOrDefault(false)
+        return runCatching { DesktopUser32Subclass.INSTANCE?.IsZoomed(hwnd) ?: false }.getOrDefault(false)
     }
 
     private fun getSystemMetricForWindow(hwnd: WinDef.HWND, index: Int): Int {
         return runCatching {
-            val extra = DesktopUser32Extra.INSTANCE
-            if (extra != null) {
-                val dpi = extra.GetDpiForWindow(hwnd)
+            val api = DesktopUser32Subclass.INSTANCE
+            if (api != null) {
+                val dpi = api.GetDpiForWindow(hwnd)
                 if (dpi > 0) {
-                    return@runCatching extra.GetSystemMetricsForDpi(index, dpi)
+                    return@runCatching api.GetSystemMetricsForDpi(index, dpi)
                 }
             }
             User32.INSTANCE.GetSystemMetrics(index)
@@ -399,8 +395,6 @@ object DesktopWindowEffects {
             IntByReference(cornerPref),
             4
         )
-        // A 1px bottom composition margin preserves the native Windows 11 drop shadow
-        // and DWM animation pipeline while keeping our top custom title bar completely clean.
         val margins = if (isMaximized) {
             DwmMargins(0, 0, 0, 0)
         } else {
