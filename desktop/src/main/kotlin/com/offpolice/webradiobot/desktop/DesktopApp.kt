@@ -143,6 +143,7 @@ fun DesktopApp(
     appIcon: ImageBitmap?,
     isMaximized: Boolean,
     showCustomTitleBar: Boolean = true,
+    useNativeRoundedCorners: Boolean = false,
     onDarkThemeChange: (Boolean) -> Unit = {},
     onMinimize: () -> Unit,
     onToggleMaximize: () -> Unit,
@@ -293,15 +294,17 @@ fun DesktopApp(
     }
 
     WebRadioDesktopTheme(themeSetting = themeSetting) {
+        // When Windows DWM handles rounded corners natively (non-layered HWND), avoid
+        // double-clipping in Compose so there are no dark corner gaps or shifting borders.
         val windowCornerRadius by animateDpAsState(
-            targetValue = if (showCustomTitleBar && !isMaximized) 12.dp else 0.dp,
+            targetValue = if (!useNativeRoundedCorners && showCustomTitleBar && !isMaximized) 12.dp else 0.dp,
             animationSpec = tween(
-                durationMillis = if (systemAnimationsEnabled && showCustomTitleBar) 140 else 0,
+                durationMillis = if (systemAnimationsEnabled && !useNativeRoundedCorners && showCustomTitleBar) 140 else 0,
                 easing = FastOutSlowInEasing
             )
         )
         val windowShape = RoundedCornerShape(windowCornerRadius)
-        val windowBorderModifier = if (showCustomTitleBar) {
+        val windowBorderModifier = if (!useNativeRoundedCorners && showCustomTitleBar) {
             Modifier.border(1.dp, DividerColor, windowShape)
         } else {
             Modifier

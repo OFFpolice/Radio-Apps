@@ -1,10 +1,15 @@
 package com.offpolice.webradiobot.desktop
 
 import com.sun.jna.Native
+import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef
+import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.ptr.IntByReference
 import com.sun.jna.win32.StdCallLibrary
 import com.sun.jna.win32.W32APIOptions
+import java.awt.Frame
+import java.awt.Rectangle
+import java.awt.Toolkit
 import java.awt.Window
 
 private interface DesktopDwmApi : StdCallLibrary {
@@ -25,8 +30,6 @@ private interface DesktopDwmApi : StdCallLibrary {
         const val DWMWA_USE_IMMERSIVE_DARK_MODE = 20
         const val DWMWA_WINDOW_CORNER_PREFERENCE = 33
         const val DWMWA_BORDER_COLOR = 34
-        const val DWMWA_CAPTION_COLOR = 35
-        const val DWMWA_TEXT_COLOR = 36
 
         const val DWMWCP_ROUND = 2
         const val DWMWA_COLOR_NONE = 0xFFFFFFFE.toInt()
@@ -49,27 +52,21 @@ private interface DesktopUser32Extra : StdCallLibrary {
 }
 
 /**
- * Configures native Windows 10/11 window presentation so real DWM system animations
- * (open, close, minimize, maximize, restore, Snap) work natively with zero rounding
- * on corners and theme-matched caption colors.
+ * Configures our undecorated, non-layered (transparent = false) Windows 10/11 window so
+ * the custom fixed-height Compose title bar never changes thickness on maximize while
+ * still getting native Windows 11 DWM rounded corners, drop shadow, and OS transitions.
  */
 object DesktopWindowEffects {
-    private val isWindows: Boolean by lazy {
+    val isWindows: Boolean by lazy {
         System.getProperty("os.name").orEmpty().lowercase().contains("win")
     }
 
-    /**
-     * Use the real native Win32 frame on Windows so DWM handles open, close, minimize,
-     * maximize, restore, Snap Layouts, and locked mouse resizing when maximized natively.
-     */
-    val usesNativeWindowChrome: Boolean
-        get() = isWindows
-
     private const val SPI_GETCLIENTAREAANIMATION = 0x1042
-
-    private fun toColorRef(r: Int, g: Int, b: Int): Int {
-        return ((b and 0xFF) shl 16) or ((g and 0xFF) shl 8) or (r and 0xFF)
-    }
+    private const val SWP_NOMOVE = 0x0002
+    private const val SWP_NOSIZE = 0x0001
+    private const val SWP_NOZORDER = 0x0004
+    private const val SWP_NOACTIVATE = 0x0010
+    private const val SWP_FRAMECHANGED = 0x0020
 
     fun areSystemAnimationsEnabled(): Boolean {
         if (!isWindows) return true
@@ -81,67 +78,85 @@ object DesktopWindowEffects {
         }.getOrDefault(true)
     }
 
-    fun applyNativeWindowAppearance(window: Window, useDark: Boolean) {
+    fun applyWindowEffects(window: Window, useDark: Boolean) {
         if (!isWindows) return
         runCatching {
             if (!window.isDisplayable) return@runCatching
             val ptr = Native.getComponentPointer(window) ?: return@runCatching
             val hwnd = WinDef.HWND(ptr)
-            val dwm = DesktopDwmApi.INSTANCE ?: return@runCatching
 
-            // Ensure Windows DWM open/close/minimize/maximize/restore transitions are enabled.
-            dwm.DwmSetWindowAttribute(
-                hwnd,
-                DesktopDwmApi.DWMWA_TRANSITIONS_FORCEDISABLED,
-                IntByReference(0),
-                4
-            )
+            // Ensure system menu, minimize, and maximize flags are present so Windows DWM
+            // runs native open/close/minimize/maximize/restore transitions without adding
+            // a native WS_CAPTION title bar (our custom 38.dp Compose title bar is used).
+            val currentStyle = User32.INSTANCE.GetWindowLong(hwnd, WinUser.GWL_STYLE)
+            val desiredFlags = WinUser.WS_SYSMENU or WinUser.WS_MINIMIZEBOX or WinUser.WS_MAXIMIZEBOX
+            val updatedStyle = currentStyle or desiredFlags
+            if (updatedStyle != currentStyle) {
+                User32.INSTANCE.SetWindowLong(hwnd, WinUser.GWL_STYLE, updatedStyle)
+                User32.INSTANCE.SetWindowPos(
+                    hwnd,
+                    null,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE or SWP_FRAMECHANGED
+                )
+            }
 
-            // Enable native Windows 11 rounded corners (Windows automatically squares them when maximized).
-            dwm.DwmSetWindowAttribute(
-                hwnd,
-                DesktopDwmApi.DWMWA_WINDOW_CORNER_PREFERENCE,
-                IntByReference(DesktopDwmApi.DWMWCP_ROUND),
-                4
-            )
+            DesktopDwmApi.INSTANCE?.let { dwm ->
+                dwm.DwmSetWindowAttribute(
+                    hwnd,
+                    DesktopDwmApi.DWMWA_TRANSITIONS_FORCEDISABLED,
+                    IntByReference(0),
+                    4
+                )
+                dwm.DwmSetWindowAttribute(
+                    hwnd,
+                    DesktopDwmApi.DWMWA_WINDOW_CORNER_PREFERENCE,
+                    IntByReference(DesktopDwmApi.DWMWCP_ROUND),
+                    4
+                )
+                val darkFlag = if (useDark) 1 else 0
+                dwm.DwmSetWindowAttribute(
+                    hwnd,
+                    DesktopDwmApi.DWMWA_USE_IMMERSIVE_DARK_MODE,
+                    IntByReference(darkFlag),
+                    4
+                )
+                dwm.DwmSetWindowAttribute(
+                    hwnd,
+                    DesktopDwmApi.DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY,
+                    IntByReference(darkFlag),
+                    4
+                )
+                // Suppress explicit DWM outer border ring so thickness never shifts on maximize.
+                dwm.DwmSetWindowAttribute(
+                    hwnd,
+                    DesktopDwmApi.DWMWA_BORDER_COLOR,
+                    IntByReference(DesktopDwmApi.DWMWA_COLOR_NONE),
+                    4
+                )
+            }
+        }
+        applyMaximizedWorkArea(window)
+    }
 
-            // Match native title bar dark/light mode to the app theme.
-            val darkFlag = if (useDark) 1 else 0
-            dwm.DwmSetWindowAttribute(
-                hwnd,
-                DesktopDwmApi.DWMWA_USE_IMMERSIVE_DARK_MODE,
-                IntByReference(darkFlag),
-                4
-            )
-            dwm.DwmSetWindowAttribute(
-                hwnd,
-                DesktopDwmApi.DWMWA_USE_IMMERSIVE_DARK_MODE_LEGACY,
-                IntByReference(darkFlag),
-                4
-            )
-
-            // Match Windows 11 caption bar and text colors to our CardBg/TextPrimary, and
-            // disable the explicit outer DWM border color so thickness never shifts on maximize.
-            val captionColor = if (useDark) toColorRef(0x1E, 0x1E, 0x1E) else toColorRef(0xFF, 0xFF, 0xFF)
-            val textColor = if (useDark) toColorRef(0xFF, 0xFF, 0xFF) else toColorRef(0x00, 0x00, 0x00)
-
-            dwm.DwmSetWindowAttribute(
-                hwnd,
-                DesktopDwmApi.DWMWA_CAPTION_COLOR,
-                IntByReference(captionColor),
-                4
-            )
-            dwm.DwmSetWindowAttribute(
-                hwnd,
-                DesktopDwmApi.DWMWA_TEXT_COLOR,
-                IntByReference(textColor),
-                4
-            )
-            dwm.DwmSetWindowAttribute(
-                hwnd,
-                DesktopDwmApi.DWMWA_BORDER_COLOR,
-                IntByReference(DesktopDwmApi.DWMWA_COLOR_NONE),
-                4
+    /**
+     * Computes the exact usable work area (excluding taskbar) for the monitor hosting
+     * [window] so maximizing an undecorated window never covers the taskbar or overflows.
+     */
+    fun applyMaximizedWorkArea(window: Window) {
+        runCatching {
+            val frame = window as? Frame ?: return@runCatching
+            val gc = window.graphicsConfiguration ?: return@runCatching
+            val screenBounds = gc.bounds
+            val insets = Toolkit.getDefaultToolkit().getScreenInsets(gc)
+            frame.maximizedBounds = Rectangle(
+                screenBounds.x + insets.left,
+                screenBounds.y + insets.top,
+                (screenBounds.width - insets.left - insets.right).coerceAtLeast(100),
+                (screenBounds.height - insets.top - insets.bottom).coerceAtLeast(100)
             )
         }
     }

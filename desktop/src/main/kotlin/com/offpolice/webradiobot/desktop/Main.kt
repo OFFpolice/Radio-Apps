@@ -49,7 +49,7 @@ fun main() = application {
     }
 
     val windowState = rememberWindowState(width = 1160.dp, height = 760.dp)
-    val usesNativeChrome = DesktopWindowEffects.usesNativeWindowChrome
+    val isWindows = DesktopWindowEffects.isWindows
     val isMaximized = windowState.placement == WindowPlacement.Maximized
 
     val handleClose: () -> Unit = {
@@ -59,24 +59,24 @@ fun main() = application {
         exitApplication()
     }
 
-    // On Windows, native WS_OVERLAPPEDWINDOW gives genuine DWM open/close/minimize/maximize/
-    // restore animations and natively forbids mouse resizing when maximized while keeping
-    // the restore button & Snap Layouts active. On non-Windows undecorated builds, toggle
-    // resizable = !isMaximized directly.
+    // Use our own fixed 38.dp Compose title bar on all platforms so its thickness never
+    // shifts when maximizing. On Windows, keep transparent = false (non-layered HWND) so
+    // native DWM rounded corners (DWMWCP_ROUND), shadow, and OS transitions work cleanly.
     Window(
         onCloseRequest = handleClose,
         title = "WebRadioBot",
         icon = iconPainter,
         state = windowState,
-        undecorated = !usesNativeChrome,
-        transparent = !usesNativeChrome,
-        resizable = if (usesNativeChrome) true else !isMaximized
+        undecorated = true,
+        transparent = !isWindows,
+        resizable = !isMaximized
     ) {
         window.minimumSize = Dimension(860, 580)
 
-        LaunchedEffect(window, useDarkChrome) {
-            if (usesNativeChrome) {
-                DesktopWindowEffects.applyNativeWindowAppearance(window, useDarkChrome)
+        LaunchedEffect(window, useDarkChrome, isMaximized) {
+            if (isWindows) {
+                // Reapply style & DWM flags because toggling isResizable resets Win32 bits.
+                DesktopWindowEffects.applyWindowEffects(window, useDarkChrome)
             }
         }
 
@@ -84,15 +84,20 @@ fun main() = application {
             windowScope = this,
             appIcon = appIconBitmap,
             isMaximized = isMaximized,
-            showCustomTitleBar = !usesNativeChrome,
+            showCustomTitleBar = true,
+            useNativeRoundedCorners = isWindows,
             onDarkThemeChange = { useDarkChrome = it },
             onMinimize = { windowState.isMinimized = true },
             onToggleMaximize = {
-                windowState.placement = if (windowState.placement == WindowPlacement.Maximized) {
+                val targetPlacement = if (windowState.placement == WindowPlacement.Maximized) {
                     WindowPlacement.Floating
                 } else {
+                    if (isWindows) {
+                        DesktopWindowEffects.applyMaximizedWorkArea(window)
+                    }
                     WindowPlacement.Maximized
                 }
+                windowState.placement = targetPlacement
             },
             onClose = handleClose,
             onImmediateClose = handleClose,
