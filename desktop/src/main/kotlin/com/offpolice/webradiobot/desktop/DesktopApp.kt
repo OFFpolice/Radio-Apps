@@ -301,7 +301,7 @@ fun DesktopApp(
             )
         )
         val windowShape = RoundedCornerShape(windowCornerRadius)
-        val windowBorderModifier = if (showCustomTitleBar && !isMaximized) {
+        val windowBorderModifier = if (showCustomTitleBar) {
             Modifier.border(1.dp, DividerColor, windowShape)
         } else {
             Modifier

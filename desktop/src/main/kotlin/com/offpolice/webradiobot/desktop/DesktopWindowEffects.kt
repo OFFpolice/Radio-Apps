@@ -29,6 +29,7 @@ private interface DesktopDwmApi : StdCallLibrary {
         const val DWMWA_TEXT_COLOR = 36
 
         const val DWMWCP_ROUND = 2
+        const val DWMWA_COLOR_NONE = 0xFFFFFFFE.toInt()
     }
 }
 
@@ -119,10 +120,10 @@ object DesktopWindowEffects {
                 4
             )
 
-            // Match Windows 11 caption bar, text, and thin border colors to our CardBg/TextPrimary.
+            // Match Windows 11 caption bar and text colors to our CardBg/TextPrimary, and
+            // disable the explicit outer DWM border color so thickness never shifts on maximize.
             val captionColor = if (useDark) toColorRef(0x1E, 0x1E, 0x1E) else toColorRef(0xFF, 0xFF, 0xFF)
             val textColor = if (useDark) toColorRef(0xFF, 0xFF, 0xFF) else toColorRef(0x00, 0x00, 0x00)
-            val borderColor = if (useDark) toColorRef(0x2E, 0x2E, 0x2E) else toColorRef(0xD6, 0xD6, 0xD6)
 
             dwm.DwmSetWindowAttribute(
                 hwnd,
@@ -139,7 +140,7 @@ object DesktopWindowEffects {
             dwm.DwmSetWindowAttribute(
                 hwnd,
                 DesktopDwmApi.DWMWA_BORDER_COLOR,
-                IntByReference(borderColor),
+                IntByReference(DesktopDwmApi.DWMWA_COLOR_NONE),
                 4
             )
         }
