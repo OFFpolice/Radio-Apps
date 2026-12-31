@@ -28,7 +28,7 @@ private interface DesktopDwmApi : StdCallLibrary {
         const val DWMWA_CAPTION_COLOR = 35
         const val DWMWA_TEXT_COLOR = 36
 
-        const val DWMWCP_DONOTROUND = 1
+        const val DWMWCP_ROUND = 2
     }
 }
 
@@ -96,11 +96,11 @@ object DesktopWindowEffects {
                 4
             )
 
-            // Disable DWM rounded corners explicitly as requested.
+            // Enable native Windows 11 rounded corners (Windows automatically squares them when maximized).
             dwm.DwmSetWindowAttribute(
                 hwnd,
                 DesktopDwmApi.DWMWA_WINDOW_CORNER_PREFERENCE,
-                IntByReference(DesktopDwmApi.DWMWCP_DONOTROUND),
+                IntByReference(DesktopDwmApi.DWMWCP_ROUND),
                 4
             )
 
