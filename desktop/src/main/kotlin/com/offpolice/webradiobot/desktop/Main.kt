@@ -15,6 +15,8 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.offpolice.webradiobot.shared.SharedThemeSetting
 import java.awt.Dimension
+import java.awt.Frame
+import java.awt.event.WindowStateListener
 import javax.imageio.ImageIO
 
 fun main() = application {
@@ -76,7 +78,20 @@ fun main() = application {
         LaunchedEffect(window, useDarkChrome, isMaximized) {
             if (isWindows) {
                 // Reapply style & DWM flags because toggling isResizable resets Win32 bits.
-                DesktopWindowEffects.applyWindowEffects(window, useDarkChrome)
+                DesktopWindowEffects.applyWindowEffects(window, useDarkChrome, isMaximized)
+            }
+        }
+
+        DisposableEffect(window) {
+            val stateListener = WindowStateListener { event ->
+                if (isWindows) {
+                    val maximized = (event.newState and Frame.MAXIMIZED_BOTH) != 0
+                    DesktopWindowEffects.setMaximizedCornerState(window, maximized)
+                }
+            }
+            window.addWindowStateListener(stateListener)
+            onDispose {
+                window.removeWindowStateListener(stateListener)
             }
         }
 
@@ -92,10 +107,14 @@ fun main() = application {
                 val targetPlacement = if (windowState.placement == WindowPlacement.Maximized) {
                     WindowPlacement.Floating
                 } else {
-                    if (isWindows) {
+                    WindowPlacement.Maximized
+                }
+                if (isWindows) {
+                    val willMaximize = targetPlacement == WindowPlacement.Maximized
+                    if (willMaximize) {
                         DesktopWindowEffects.applyMaximizedWorkArea(window)
                     }
-                    WindowPlacement.Maximized
+                    DesktopWindowEffects.setMaximizedCornerState(window, willMaximize)
                 }
                 windowState.placement = targetPlacement
             },
