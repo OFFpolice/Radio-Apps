@@ -105,16 +105,18 @@ private fun detectSystemDarkTheme(): Boolean {
     }
 }
 
+fun resolveDesktopDarkTheme(themeSetting: SharedThemeSetting): Boolean = when (themeSetting) {
+    SharedThemeSetting.DARK -> true
+    SharedThemeSetting.LIGHT -> false
+    SharedThemeSetting.SYSTEM -> systemPrefersDark
+}
+
 @Composable
 fun WebRadioDesktopTheme(
     themeSetting: SharedThemeSetting,
     content: @Composable () -> Unit
 ) {
-    val useDark = when (themeSetting) {
-        SharedThemeSetting.DARK -> true
-        SharedThemeSetting.LIGHT -> false
-        SharedThemeSetting.SYSTEM -> systemPrefersDark
-    }
+    val useDark = resolveDesktopDarkTheme(themeSetting)
     val targetColors = if (useDark) DarkDesktopColors else LightDesktopColors
     val animationsEnabled = remember { DesktopWindowEffects.areSystemAnimationsEnabled() }
     val animSpec = remember(animationsEnabled) { tween<Color>(if (animationsEnabled) 220 else 0) }

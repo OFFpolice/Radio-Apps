@@ -142,6 +142,8 @@ fun DesktopApp(
     windowScope: WindowScope,
     appIcon: ImageBitmap?,
     isMaximized: Boolean,
+    showCustomTitleBar: Boolean = true,
+    onDarkThemeChange: (Boolean) -> Unit = {},
     onMinimize: () -> Unit,
     onToggleMaximize: () -> Unit,
     onClose: () -> Unit,
@@ -284,17 +286,22 @@ fun DesktopApp(
     }
 
     val systemAnimationsEnabled = remember { DesktopWindowEffects.areSystemAnimationsEnabled() }
+    val useDark = remember(themeSetting) { resolveDesktopDarkTheme(themeSetting) }
+
+    LaunchedEffect(useDark) {
+        onDarkThemeChange(useDark)
+    }
 
     WebRadioDesktopTheme(themeSetting = themeSetting) {
         val windowCornerRadius by animateDpAsState(
-            targetValue = if (!isMaximized) 12.dp else 0.dp,
+            targetValue = if (showCustomTitleBar && !isMaximized) 12.dp else 0.dp,
             animationSpec = tween(
-                durationMillis = if (systemAnimationsEnabled) 140 else 0,
+                durationMillis = if (systemAnimationsEnabled && showCustomTitleBar) 140 else 0,
                 easing = FastOutSlowInEasing
             )
         )
         val windowShape = RoundedCornerShape(windowCornerRadius)
-        val windowBorderModifier = if (!isMaximized) {
+        val windowBorderModifier = if (showCustomTitleBar && !isMaximized) {
             Modifier.border(1.dp, DividerColor, windowShape)
         } else {
             Modifier
@@ -306,16 +313,19 @@ fun DesktopApp(
                 .background(DarkBg)
                 .then(windowBorderModifier)
         ) {
-            // Custom undecorated title bar adapting automatically to Dark / Light / System theme
-            with(windowScope) {
-                DesktopTitleBar(
-                    appIcon = appIcon,
-                    isMaximized = isMaximized,
-                    topCornerRadius = windowCornerRadius,
-                    onMinimize = onMinimize,
-                    onToggleMaximize = onToggleMaximize,
-                    onClose = onClose
-                )
+            // Custom title bar is shown on non-Windows undecorated builds only.
+            // On Windows the native DWM title bar provides real OS animations & Snap Layouts.
+            if (showCustomTitleBar) {
+                with(windowScope) {
+                    DesktopTitleBar(
+                        appIcon = appIcon,
+                        isMaximized = isMaximized,
+                        topCornerRadius = windowCornerRadius,
+                        onMinimize = onMinimize,
+                        onToggleMaximize = onToggleMaximize,
+                        onClose = onClose
+                    )
+                }
             }
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -627,14 +637,7 @@ private fun WindowScope.DesktopTitleBar(
                 .height(38.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            WindowDraggableArea(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .pointerInput(Unit) {
-                        detectTapGestures(onDoubleTap = { onToggleMaximize() })
-                    }
-            ) {
+            val titleContent: @Composable () -> Unit = {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(start = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -649,6 +652,30 @@ private fun WindowScope.DesktopTitleBar(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+            }
+
+            if (isMaximized) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .pointerInput(Unit) {
+                            detectTapGestures(onDoubleTap = { onToggleMaximize() })
+                        }
+                ) {
+                    titleContent()
+                }
+            } else {
+                WindowDraggableArea(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .pointerInput(Unit) {
+                            detectTapGestures(onDoubleTap = { onToggleMaximize() })
+                        }
+                ) {
+                    titleContent()
                 }
             }
 
